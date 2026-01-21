@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OVERWORLD // FPS DEMO</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background: linear-gradient(135deg, #0a0a0a 0%, #0d1117 100%);
+            color: #fff;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 24px;
+            background: rgba(0,0,0,0.6);
+            border-bottom: 1px solid #1f1f1f;
+            backdrop-filter: blur(10px);
+        }
+
+        .logo {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, #00ff88, #00ccff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header-stats {
+            display: flex;
+            gap: 24px;
+            font-size: 13px;
+        }
+
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .stat-label { color: #666; }
+        .stat-value { color: #00ff88; font-weight: 600; font-family: 'Courier New', monospace; }
+        .stat-value.warning { color: #ffaa00; }
+        .stat-value.danger { color: #ff4444; }
+
+        .disconnect-btn {
+            background: linear-gradient(135deg, #ff4444, #cc2222);
+            color: #fff;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .disconnect-btn:hover { transform: scale(1.05); }
+
+        /* ===== MAIN LAYOUT ===== */
+        .main {
+            display: flex;
+            height: calc(100vh - 57px);
+        }
+
+        /* ===== GAME VIEWPORT ===== */
+        .viewport {
+            flex: 1;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+            min-height: 0;
+        }
+
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            max-width: 1280px;
+            aspect-ratio: 16/9;
+        }
+
+        #game-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            cursor: none;
+        }
+
+        /* ===== HUD OVERLAY ===== */
+        .hud {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+        }
+
+        .hud-top-left {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .hud-badge {
+            background: rgba(0,0,0,0.7);
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-family: 'Courier New', monospace;
+            border-left: 3px solid #00ff88;
+        }
+
+        .hud-badge.warning { border-left-color: #ffaa00; }
+        .hud-badge.danger { border-left-color: #ff4444; }
+
+        /* Crosshair */
+        .crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 24px;
+            height: 24px;
+        }
+        .crosshair::before, .crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255,255,255,0.8);
+        }
+        .crosshair::before {
+            width: 2px;
+            height: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        .crosshair::after {
+            height: 2px;
+            width: 100%;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        /* Health/Ammo HUD */
+        .hud-bottom {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+
+        .health-display {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(0,0,0,0.7);
+            padding: 10px 16px;
+            border-radius: 6px;
+        }
+
+        .health-icon {
+            font-size: 24px;
+        }
+
+        .health-bar {
+            width: 120px;
+            height: 8px;
+            background: #333;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .health-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #ff4444, #00ff88);
+            transition: width 0.3s;
+        }
+
+        .ammo-display {
+            background: rgba(0,0,0,0.7);
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            font-size: 20px;
+        }
+        .ammo-current { color: #00ff88; }
+        .ammo-max { color: #666; }
+
+        /* Stabilization indicator */
+        .stabilize-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            color: #00ff88;
+            padding: 20px 40px;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: 600;
+            border: 2px solid #00ff88;
+            display: none;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* Pause overlay */
+        .pause-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .pause-overlay.active { display: flex; }
+        .pause-title {
+            font-size: 48px;
+            font-weight: 800;
+            color: #ffaa00;
+        }
+        .pause-hint {
+            color: #888;
+            font-size: 14px;
+        }
+
+        /* ===== CONTROL PANEL ===== */
+        .control-panel {
+            width: 320px;
+            background: rgba(15,15,15,0.95);
+            border-left: 1px solid #1f1f1f;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-section {
+            padding: 16px;
+            border-bottom: 1px solid #1f1f1f;
+        }
+
+        .section-title {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #00ff88;
+            margin-bottom: 12px;
+        }
+
+        /* Scene Presets */
+        .scene-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .scene-btn {
+            background: linear-gradient(135deg, #1a1a1a, #0f0f0f);
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 12px 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+        .scene-btn:hover {
+            border-color: #00ff88;
+            transform: translateY(-2px);
+        }
+        .scene-btn.active {
+            border-color: #00ff88;
+            background: linear-gradient(135deg, #0a2a1a, #0f0f0f);
+        }
+        .scene-btn .icon { font-size: 24px; margin-bottom: 4px; }
+        .scene-btn .label { font-size: 11px; color: #aaa; }
+
+        /* Sliders */
+        .slider-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 10px 0;
+        }
+        .slider-label {
+            font-size: 12px;
+            color: #888;
+        }
+        .slider-value {
+            font-size: 12px;
+            color: #00ff88;
+            font-family: 'Courier New', monospace;
+            min-width: 40px;
+            text-align: right;
+        }
+        input[type="range"] {
+            flex: 1;
+            margin: 0 10px;
+            accent-color: #00ff88;
+        }
+
+        /* Toggle switches */
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 0;
+        }
+        .toggle-label {
+            font-size: 12px;
+            color: #aaa;
+        }
+        .toggle-switch {
+            position: relative;
+            width: 44px;
+            height: 24px;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background: #333;
+            border-radius: 24px;
+            transition: 0.3s;
+        }
+        .toggle-slider::before {
+            content: '';
+            position: absolute;
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background: #fff;
+            border-radius: 50%;
+            transition: 0.3s;
+        }
+        .toggle-switch input:checked + .toggle-slider {
+            background: #00ff88;
+        }
+        .toggle-switch input:checked + .toggle-slider::before {
+            transform: translateX(20px);
+        }
+
+        /* Launch button */
+        .launch-btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #00ff88, #00cc6a);
+            border: none;
+            border-radius: 8px;
+            color: #000;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 12px;
+        }
+        .launch-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 20px rgba(0,255,136,0.3);
+        }
+        .launch-btn:disabled {
+            background: #333;
+            color: #666;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* Prompt area */
+        .prompt-textarea {
+            width: 100%;
+            background: #0a0a0a;
+            border: 1px solid #333;
+            border-radius: 6px;
+            color: #fff;
+            padding: 10px;
+            font-size: 11px;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 70px;
+        }
+        .prompt-textarea:focus {
+            outline: none;
+            border-color: #00ff88;
+        }
+
+        /* Status bar */
+        .status-bar {
+            margin-top: auto;
+            padding: 12px 16px;
+            background: #0a0a0a;
+            border-top: 1px solid #1f1f1f;
+            font-size: 11px;
+            color: #666;
+        }
+        .status-bar .connected {
+            color: #00ff88;
+        }
+
+        /* Keyboard hints */
+        .kbd-hints {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .kbd {
+            background: #222;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            color: #888;
+            border: 1px solid #333;
+        }
+        .kbd span { color: #00ff88; }
+
+        /* ===== LOGIN PANEL ===== */
+        .login-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.95);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .login-overlay.hidden { display: none; }
+
+        .login-box {
+            background: linear-gradient(135deg, #1a1a1a, #0f0f0f);
+            border: 1px solid #333;
+            border-radius: 16px;
+            padding: 48px;
+            text-align: center;
+            max-width: 400px;
+            width: 100%;
+        }
+
+        .login-logo {
+            font-size: 32px;
+            font-weight: 800;
+            letter-spacing: 3px;
+            background: linear-gradient(90deg, #00ff88, #00ccff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+
+        .login-subtitle {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 32px;
+        }
+
+        .login-input {
+            width: 100%;
+            background: #0a0a0a;
+            border: 2px solid #333;
+            color: #fff;
+            padding: 14px 20px;
+            font-size: 18px;
+            border-radius: 8px;
+            text-align: center;
+            letter-spacing: 4px;
+            margin-bottom: 16px;
+        }
+        .login-input:focus {
+            outline: none;
+            border-color: #00ff88;
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #00ff88, #00cc6a);
+            border: none;
+            border-radius: 8px;
+            color: #000;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .login-btn:hover {
+            transform: scale(1.02);
+        }
+        .login-btn:disabled {
+            background: #333;
+            color: #666;
+            cursor: not-allowed;
+        }
+
+        .login-status {
+            margin-top: 16px;
+            font-size: 13px;
+            color: #888;
+            min-height: 20px;
+        }
+        .login-status.error { color: #ff4444; }
+        .login-status.success { color: #00ff88; }
+
+        /* Active keys display */
+        .active-keys {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+            min-height: 26px;
+        }
+        .key-active {
+            background: #00ff88;
+            color: #000;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        /* Collapsible sections */
+        details {
+            margin-top: 12px;
+        }
+        details summary {
+            cursor: pointer;
+            font-size: 11px;
+            color: #666;
+            padding: 8px 0;
+        }
+        details summary:hover {
+            color: #00ff88;
+        }
+        details[open] summary {
+            color: #00ff88;
+        }
+    </style>
+</head>
+<body>
+    <!-- LOGIN OVERLAY -->
+    <div class="login-overlay" id="login-overlay">
+        <div class="login-box">
+            <div class="login-logo">OVERWORLD</div>
+            <div class="login-subtitle">World Model FPS Demo</div>
+            <input type="password" class="login-input" id="passphrase-input" placeholder="PASSPHRASE" value="hack777">
+            <button class="login-btn" id="connect-btn" onclick="attemptConnect()">ENTER SIMULATION</button>
+            <div class="login-status" id="login-status"></div>
+        </div>
+    </div>
+
+    <!-- MAIN INTERFACE -->
+    <div class="header" id="game-header" style="display:none;">
+        <div class="logo">OVERWORLD</div>
+        <div class="header-stats">
+            <div class="stat">
+                <span class="stat-label">FPS</span>
+                <span class="stat-value" id="fps-display">--</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">SESSION</span>
+                <span class="stat-value" id="session-timer">15:00</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">STABILITY</span>
+                <span class="stat-value" id="stability-display">100%</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">GPU</span>
+                <span class="stat-value" id="gpu-display">--</span>
+            </div>
+        </div>
+        <button class="disconnect-btn" onclick="disconnect()">DISCONNECT</button>
+    </div>
+
+    <div class="main" id="game-main" style="display:none;">
+        <!-- GAME VIEWPORT -->
+        <div class="viewport">
+            <div class="canvas-container">
+                <canvas id="game-canvas" width="1024" height="576"></canvas>
+                
+                <!-- HUD OVERLAY -->
+                <div class="hud">
+                    <div class="hud-top-left">
+                        <div class="hud-badge" id="frame-badge">Frame: 0</div>
+                        <div class="hud-badge" id="scene-badge">Scene: FPS Arena</div>
+                    </div>
+                    
+                    <div class="crosshair" id="crosshair"></div>
+                    
+                    <div class="hud-bottom">
+                        <div class="health-display">
+                            <span class="health-icon">❤️</span>
+                            <div class="health-bar">
+                                <div class="health-fill" id="health-fill"></div>
+                            </div>
+                        </div>
+                        <div class="ammo-display">
+                            <span class="ammo-current">30</span>/<span class="ammo-max">120</span>
+                        </div>
+                    </div>
+                    
+                    <div class="stabilize-indicator" id="stabilize-indicator">
+                        🔄 STABILIZING...
+                    </div>
+                </div>
+
+                <!-- PAUSE OVERLAY -->
+                <div class="pause-overlay" id="pause-overlay">
+                    <div class="pause-title">PAUSED</div>
+                    <div class="pause-hint">Press P or ESC to resume • Click canvas to capture mouse</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTROL PANEL -->
+        <div class="control-panel">
+            <!-- SCENE PRESETS -->
+            <div class="panel-section">
+                <div class="section-title">🎮 Scene Presets</div>
+                <div class="scene-grid">
+                    <div class="scene-btn active" data-scene="fps-arena" onclick="selectScene(this)">
+                        <div class="icon">🔫</div>
+                        <div class="label">FPS Arena</div>
+                    </div>
+                    <div class="scene-btn" data-scene="doom" onclick="selectScene(this)">
+                        <div class="icon">👹</div>
+                        <div class="label">Doom Style</div>
+                    </div>
+                    <div class="scene-btn" data-scene="tactical" onclick="selectScene(this)">
+                        <div class="icon">🎯</div>
+                        <div class="label">Tactical Ops</div>
+                    </div>
+                    <div class="scene-btn" data-scene="scifi" onclick="selectScene(this)">
+                        <div class="icon">🚀</div>
+                        <div class="label">Sci-Fi FPS</div>
+                    </div>
+                </div>
+                <button class="launch-btn" id="launch-btn" onclick="launchScene()">🚀 LAUNCH SCENE</button>
+            </div>
+
+            <!-- STABILITY CONTROLS -->
+            <div class="panel-section">
+                <div class="section-title">⚡ Stability</div>
+                
+                <div class="toggle-row">
+                    <span class="toggle-label">Auto-Stabilize</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="auto-stabilize" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                
+                <div class="slider-row">
+                    <span class="slider-label">Interval</span>
+                    <input type="range" id="stabilize-interval" min="5" max="30" value="15">
+                    <span class="slider-value" id="stabilize-interval-val">15s</span>
+                </div>
+
+                <div class="slider-row">
+                    <span class="slider-label">Move Speed</span>
+                    <input type="range" id="move-speed" min="0.2" max="1.0" step="0.1" value="0.5">
+                    <span class="slider-value" id="move-speed-val">50%</span>
+                </div>
+
+                <button class="launch-btn" style="background: linear-gradient(135deg, #0088ff, #0066cc);" onclick="manualStabilize()">
+                    🔄 STABILIZE NOW
+                </button>
+            </div>
+
+            <!-- PROMPT -->
+            <div class="panel-section">
+                <div class="section-title">📝 Prompt</div>
+                <textarea class="prompt-textarea" id="prompt-input">First person shooter gameplay, gun visible, enemy targets, indoor arena, high quality graphics, 60fps gameplay footage</textarea>
+                <button class="launch-btn" style="margin-top:8px; background: linear-gradient(135deg, #666, #444);" onclick="applyPrompt()">
+                    APPLY PROMPT
+                </button>
+            </div>
+
+            <!-- ACTIVE KEYS -->
+            <div class="panel-section">
+                <div class="section-title">⌨️ Active Keys</div>
+                <div class="active-keys" id="active-keys"></div>
+                <div class="kbd-hints">
+                    <div class="kbd"><span>WASD</span> Move</div>
+                    <div class="kbd"><span>Mouse</span> Look</div>
+                    <div class="kbd"><span>Click</span> Fire</div>
+                    <div class="kbd"><span>U</span> Reset</div>
+                    <div class="kbd"><span>P</span> Pause</div>
+                </div>
+            </div>
+
+            <!-- ADVANCED -->
+            <div class="panel-section">
+                <details>
+                    <summary>⚙️ Advanced Settings</summary>
+                    <div style="padding-top:12px;">
+                        <div class="toggle-row">
+                            <span class="toggle-label">Show Crosshair</span>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="show-crosshair" checked onchange="toggleCrosshair()">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-row">
+                            <span class="toggle-label">Show HUD</span>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="show-hud" checked onchange="toggleHUD()">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                        <div class="slider-row">
+                            <span class="slider-label">Mouse Sens</span>
+                            <input type="range" id="mouse-sens" min="0.1" max="2.0" step="0.1" value="1.0">
+                            <span class="slider-value" id="mouse-sens-val">1.0x</span>
+                        </div>
+                    </div>
+                </details>
+            </div>
+
+            <!-- STATUS BAR -->
+            <div class="status-bar">
+                <span id="connection-status">Disconnected</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =============================================================================
+        // CONFIGURATION
+        // =============================================================================
+        
+        const ROUTER_PORT = 8000;
+        const MACHINES = [
+            { ip: '50.35.188.29', name: 'Machine 1' },
+            { ip: '50.35.188.64', name: 'Machine 2' },
+            { ip: '50.35.188.72', name: 'Machine 3' },
+        ];
+
+        // Scene presets with prompts and seed images
+        const SCENES = {
+            'fps-arena': {
+                name: 'FPS Arena',
+                prompt: 'First person shooter gameplay, gun visible in frame, indoor arena environment, enemy targets, high quality graphics, 60fps smooth gameplay footage, competitive FPS game',
+                seed: 'Overworld-HB-Wave-Seed.png'
+            },
+            'doom': {
+                name: 'Doom Style',
+                prompt: 'Doom style first person shooter, demon enemies, dark corridors, shotgun visible, hell environment, retro FPS gameplay, violent action game',
+                seed: 'Overworld-HB-2B3D-1.png'
+            },
+            'tactical': {
+                name: 'Tactical Ops',
+                prompt: 'Tactical first person shooter, Call of Duty style, assault rifle visible, military environment, realistic graphics, multiplayer FPS gameplay footage',
+                seed: 'Overworld-HB-2B3D-2.png'
+            },
+            'scifi': {
+                name: 'Sci-Fi FPS',
+                prompt: 'Sci-fi first person shooter, Halo style, futuristic weapons, alien environment, plasma rifle, space station interior, science fiction FPS game',
+                seed: 'Overworld-HB-2B3D-3.png'
+            }
+        };
+
+        // =============================================================================
+        // STATE
+        // =============================================================================
+        
+        let ws = null;
+        let sessionId = null;
+        let currentMachine = null;
+        let currentPort = null;
+        let passphrase = '';
+        
+        let frameCount = 0;
+        let lastFpsUpdate = Date.now();
+        let fps = 0;
+        
+        let sessionStartTime = null;
+        let sessionDuration = 900;
+        let lastActivityTime = null;
+        
+        let activeKeys = new Set();
+        let isPaused = false;
+        let currentScene = 'fps-arena';
+        
+        let stabilityScore = 100;
+        let lastStabilizeTime = Date.now();
+        let autoStabilizeEnabled = true;
+        let stabilizeInterval = 15;
+        let moveSpeedMultiplier = 0.5;
+
+        let autoRetryEnabled = true;
+        let retryIntervalSec = 6;
+        let retryTimeoutId = null;
+        let retryCountdownIntervalId = null;
+        let retryNextAtMs = null;
+        
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // =============================================================================
+        // PASSPHRASE PERSISTENCE
+        // =============================================================================
+
+        function loadPassphrase() {
+            const saved = localStorage.getItem('ow_passphrase');
+            if (saved) {
+                document.getElementById('passphrase-input').value = saved;
+            }
+        }
+
+        function savePassphrase() {
+            localStorage.setItem('ow_passphrase', document.getElementById('passphrase-input').value);
+        }
+
+        function clearRetryTimers() {
+            if (retryTimeoutId) {
+                clearTimeout(retryTimeoutId);
+                retryTimeoutId = null;
+            }
+            if (retryCountdownIntervalId) {
+                clearInterval(retryCountdownIntervalId);
+                retryCountdownIntervalId = null;
+            }
+            retryNextAtMs = null;
+        }
+
+        function startRetryCountdown(message) {
+            if (retryCountdownIntervalId) clearInterval(retryCountdownIntervalId);
+            retryCountdownIntervalId = setInterval(() => {
+                if (!retryNextAtMs) return;
+                const remaining = Math.max(0, Math.ceil((retryNextAtMs - Date.now()) / 1000));
+                setLoginStatus(remaining > 0 ? `${message} Retrying in ${remaining}s...` : 'Retrying now...', 'error');
+            }, 250);
+        }
+
+        function scheduleRetry(message) {
+            if (!autoRetryEnabled) return;
+            if (retryTimeoutId) return;
+
+            const interval = Math.max(3, Math.min(20, retryIntervalSec || 6));
+            retryNextAtMs = Date.now() + interval * 1000;
+            startRetryCountdown(message);
+            retryTimeoutId = setTimeout(() => {
+                retryTimeoutId = null;
+                attemptConnect();
+            }, interval * 1000);
+        }
+
+        // =============================================================================
+        // CONNECTION
+        // =============================================================================
+
+        async function tryClaimGPU(machine) {
+            const url = `http://${machine.ip}:${ROUTER_PORT}/claim?key=${encodeURIComponent(passphrase)}`;
+            const response = await fetch(url, {
+                method: 'GET',
+                mode: 'cors',
+            });
+            return await response.json();
+        }
+        
+        async function attemptConnect() {
+            passphrase = document.getElementById('passphrase-input').value.trim();
+            if (!passphrase) {
+                setLoginStatus('Please enter a passphrase', 'error');
+                return;
+            }
+            
+            savePassphrase();
+            document.getElementById('connect-btn').disabled = true;
+            setLoginStatus('Connecting...', '');
+
+            clearRetryTimers();
+            
+            let anyReachable = false;
+            for (const machine of MACHINES) {
+                try {
+                    setLoginStatus(`Trying ${machine.name}...`, '');
+                    const result = await tryClaimGPU(machine);
+                    anyReachable = true;
+                    if (result?.success) {
+                        sessionId = result.session_id;
+                        currentPort = result.port;
+                        currentMachine = machine;
+                        sessionDuration = result.expires_in || 900;
+                        document.getElementById('gpu-display').textContent = result.gpu_index ?? '--';
+
+                        clearRetryTimers();
+                        connectWebSocket(machine.ip, result.port);
+                        return;
+                    } else if (result?.error === 'invalid_key') {
+                        clearRetryTimers();
+                        setLoginStatus('Invalid passphrase', 'error');
+                        document.getElementById('connect-btn').disabled = false;
+                        return;
+                    }
+                    // no_gpu_available -> try next machine
+                } catch (e) {
+                    console.log(`Failed to connect to ${machine.name}:`, e);
+                }
+            }
+            
+            document.getElementById('connect-btn').disabled = false;
+            if (!anyReachable) {
+                scheduleRetry('Cannot reach server(s).');
+            } else {
+                scheduleRetry('All slots full.');
+            }
+        }
+        
+        function connectWebSocket(ip, port) {
+            const wsUrl = `ws://${ip}:${port}/ws?session_id=${sessionId}`;
+            ws = new WebSocket(wsUrl);
+            
+            ws.onopen = () => {
+                setLoginStatus('Connected!', 'success');
+                clearRetryTimers();
+                showGameInterface();
+                startSession();
+            };
+            
+            ws.onmessage = (event) => {
+                // Servers may send JSON messages OR binary frame payloads.
+                if (typeof event.data === 'string') {
+                    try {
+                        const data = JSON.parse(event.data);
+                        if (data?.type === 'frame') {
+                            const b64 = data.image || data.data;
+                            if (b64) {
+                                const img = new Image();
+                                img.onload = () => {
+                                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                                    frameCount++;
+                                    updateFrameDisplay();
+                                    updateStability();
+                                };
+                                img.src = `data:image/jpeg;base64,${b64}`;
+                            }
+                        }
+                    } catch (e) {
+                        // Ignore non-JSON messages.
+                    }
+                    return;
+                }
+
+                if (event.data instanceof Blob) {
+                    const img = new Image();
+                    img.onload = () => {
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        URL.revokeObjectURL(img.src);
+                        frameCount++;
+                        updateFrameDisplay();
+                        updateStability();
+                    };
+                    img.src = URL.createObjectURL(event.data);
+                }
+            };
+            
+            ws.onclose = () => {
+                disconnect();
+            };
+            
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                setLoginStatus('Connection error', 'error');
+                document.getElementById('connect-btn').disabled = false;
+                scheduleRetry('Connection error.');
+            };
+        }
+        
+        function disconnect() {
+            if (sessionId && currentMachine) {
+                fetch(`http://${currentMachine.ip}:${ROUTER_PORT}/release`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ session_id: sessionId })
+                }).catch(() => {});
+            }
+            
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+            
+            sessionId = null;
+            currentMachine = null;
+            currentPort = null;
+            
+            showLoginInterface();
+        }
+        
+        // =============================================================================
+        // UI HELPERS
+        // =============================================================================
+        
+        function setLoginStatus(msg, type) {
+            const el = document.getElementById('login-status');
+            el.textContent = msg;
+            el.className = 'login-status ' + (type || '');
+        }
+        
+        function showGameInterface() {
+            document.getElementById('login-overlay').classList.add('hidden');
+            document.getElementById('game-header').style.display = 'flex';
+            document.getElementById('game-main').style.display = 'flex';
+            document.getElementById('connection-status').innerHTML = '<span class="connected">● Connected</span>';
+            canvas.focus();
+        }
+        
+        function showLoginInterface() {
+            document.getElementById('login-overlay').classList.remove('hidden');
+            document.getElementById('game-header').style.display = 'none';
+            document.getElementById('game-main').style.display = 'none';
+            document.getElementById('connection-status').textContent = 'Disconnected';
+            document.getElementById('connect-btn').disabled = false;
+        }
+        
+        function startSession() {
+            sessionStartTime = Date.now();
+            lastActivityTime = Date.now();
+            lastStabilizeTime = Date.now();
+            
+            // Start timers
+            setInterval(updateSessionTimer, 1000);
+            setInterval(updateFPS, 1000);
+            setInterval(checkAutoStabilize, 1000);
+            
+            // Auto-launch default scene
+            setTimeout(() => launchScene(), 500);
+        }
+        
+        // =============================================================================
+        // SCENE MANAGEMENT
+        // =============================================================================
+        
+        function selectScene(btn) {
+            document.querySelectorAll('.scene-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentScene = btn.dataset.scene;
+            
+            const scene = SCENES[currentScene];
+            document.getElementById('prompt-input').value = scene.prompt;
+            document.getElementById('scene-badge').textContent = 'Scene: ' + scene.name;
+        }
+        
+        async function launchScene() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert('Not connected');
+                return;
+            }
+            
+            const scene = SCENES[currentScene];
+            
+            // Load and send seed image
+            try {
+                const response = await fetch(scene.seed);
+                const blob = await response.blob();
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const base64 = e.target.result.split(',')[1];
+                    ws.send(JSON.stringify({ type: 'seed_image', data: base64 }));
+                    ws.send(JSON.stringify({ type: 'reset' }));
+                    
+                    // Apply prompt
+                    setTimeout(() => {
+                        ws.send(JSON.stringify({ type: 'prompt', prompt: scene.prompt }));
+                    }, 100);
+                };
+                reader.readAsDataURL(blob);
+            } catch (e) {
+                console.error('Failed to load seed:', e);
+                // Still apply prompt
+                ws.send(JSON.stringify({ type: 'prompt', prompt: scene.prompt }));
+            }
+            
+            stabilityScore = 100;
+            lastStabilizeTime = Date.now();
+            updateStabilityDisplay();
+        }
+        
+        function applyPrompt() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            const prompt = document.getElementById('prompt-input').value.trim();
+            if (prompt) {
+                ws.send(JSON.stringify({ type: 'prompt', prompt: prompt }));
+            }
+        }
+        
+        // =============================================================================
+        // STABILITY SYSTEM
+        // =============================================================================
+        
+        function updateStability() {
+            const elapsed = (Date.now() - lastStabilizeTime) / 1000;
+            stabilityScore = Math.max(0, 100 - (elapsed * 2));
+            updateStabilityDisplay();
+        }
+        
+        function updateStabilityDisplay() {
+            const el = document.getElementById('stability-display');
+            el.textContent = Math.round(stabilityScore) + '%';
+            
+            if (stabilityScore > 60) {
+                el.className = 'stat-value';
+            } else if (stabilityScore > 30) {
+                el.className = 'stat-value warning';
+            } else {
+                el.className = 'stat-value danger';
+            }
+        }
+        
+        function checkAutoStabilize() {
+            if (!autoStabilizeEnabled) return;
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            
+            const elapsed = (Date.now() - lastStabilizeTime) / 1000;
+            if (elapsed >= stabilizeInterval) {
+                manualStabilize();
+            }
+        }
+        
+        function manualStabilize() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            
+            // Show indicator
+            const indicator = document.getElementById('stabilize-indicator');
+            indicator.style.display = 'block';
+            
+            // Send reset
+            ws.send(JSON.stringify({ type: 'reset' }));
+            
+            stabilityScore = 100;
+            lastStabilizeTime = Date.now();
+            updateStabilityDisplay();
+            
+            // Hide indicator after brief delay
+            setTimeout(() => {
+                indicator.style.display = 'none';
+            }, 500);
+        }
+        
+        // =============================================================================
+        // INPUT HANDLING
+        // =============================================================================
+        
+        function handleKeyDown(e) {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            
+            lastActivityTime = Date.now();
+            
+            // Pause toggle
+            if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+                togglePause();
+                return;
+            }
+            
+            // Manual reset
+            if (e.key === 'u' || e.key === 'U') {
+                manualStabilize();
+                return;
+            }
+            
+            if (isPaused) return;
+            
+            const key = e.key.toUpperCase();
+            if (!activeKeys.has(key)) {
+                activeKeys.add(key);
+                updateActiveKeysDisplay();
+                sendInput(key, true);
+            }
+        }
+        
+        function handleKeyUp(e) {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            
+            const key = e.key.toUpperCase();
+            if (activeKeys.has(key)) {
+                activeKeys.delete(key);
+                updateActiveKeysDisplay();
+                sendInput(key, false);
+            }
+        }
+        
+        function sendInput(key, pressed) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            
+            const keyMap = {
+                'W': 'w', 'A': 'a', 'S': 's', 'D': 'd',
+                'SHIFT': 'shift', ' ': 'space', 'CONTROL': 'ctrl'
+            };
+            
+            const mappedKey = keyMap[key] || key.toLowerCase();
+            
+            ws.send(JSON.stringify({
+                type: 'input',
+                data: {
+                    key: mappedKey,
+                    pressed: pressed,
+                    speed_multiplier: moveSpeedMultiplier
+                }
+            }));
+        }
+        
+        function handleMouseMove(e) {
+            if (!ws || ws.readyState !== WebSocket.OPEN || isPaused) return;
+            if (document.pointerLockElement !== canvas) return;
+            
+            lastActivityTime = Date.now();
+            
+            const sensitivity = parseFloat(document.getElementById('mouse-sens').value);
+            
+            ws.send(JSON.stringify({
+                type: 'mouse',
+                data: {
+                    dx: e.movementX * sensitivity * moveSpeedMultiplier,
+                    dy: e.movementY * sensitivity * moveSpeedMultiplier
+                }
+            }));
+        }
+        
+        function handleMouseDown(e) {
+            if (!ws || ws.readyState !== WebSocket.OPEN || isPaused) return;
+            
+            // Request pointer lock on click
+            if (document.pointerLockElement !== canvas) {
+                canvas.requestPointerLock();
+                return;
+            }
+            
+            lastActivityTime = Date.now();
+            
+            const button = e.button === 0 ? 'left' : e.button === 2 ? 'right' : 'middle';
+            ws.send(JSON.stringify({
+                type: 'mouse_button',
+                data: { button, pressed: true }
+            }));
+        }
+        
+        function handleMouseUp(e) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            
+            const button = e.button === 0 ? 'left' : e.button === 2 ? 'right' : 'middle';
+            ws.send(JSON.stringify({
+                type: 'mouse_button',
+                data: { button, pressed: false }
+            }));
+        }
+        
+        function togglePause() {
+            isPaused = !isPaused;
+            document.getElementById('pause-overlay').classList.toggle('active', isPaused);
+            
+            if (isPaused) {
+                document.exitPointerLock();
+                activeKeys.clear();
+                updateActiveKeysDisplay();
+            }
+        }
+        
+        function updateActiveKeysDisplay() {
+            const container = document.getElementById('active-keys');
+            container.innerHTML = Array.from(activeKeys)
+                .map(k => `<span class="key-active">${k}</span>`)
+                .join('');
+        }
+        
+        // =============================================================================
+        // DISPLAY UPDATES
+        // =============================================================================
+        
+        function updateFPS() {
+            fps = frameCount;
+            frameCount = 0;
+            document.getElementById('fps-display').textContent = fps;
+        }
+        
+        function updateFrameDisplay() {
+            document.getElementById('frame-badge').textContent = 'Frame: ' + frameCount;
+        }
+        
+        function updateSessionTimer() {
+            if (!sessionStartTime) return;
+            
+            const elapsed = Math.floor((Date.now() - sessionStartTime) / 1000);
+            const remaining = Math.max(0, sessionDuration - elapsed);
+            const mins = Math.floor(remaining / 60);
+            const secs = remaining % 60;
+            
+            const el = document.getElementById('session-timer');
+            el.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+            
+            if (remaining < 60) {
+                el.className = 'stat-value danger';
+            } else if (remaining < 180) {
+                el.className = 'stat-value warning';
+            }
+        }
+        
+        // =============================================================================
+        // UI TOGGLES
+        // =============================================================================
+        
+        function toggleCrosshair() {
+            const show = document.getElementById('show-crosshair').checked;
+            document.getElementById('crosshair').style.display = show ? 'block' : 'none';
+        }
+        
+        function toggleHUD() {
+            const show = document.getElementById('show-hud').checked;
+            document.querySelector('.hud-top-left').style.display = show ? 'flex' : 'none';
+            document.querySelector('.hud-bottom').style.display = show ? 'flex' : 'none';
+        }
+        
+        // =============================================================================
+        // SLIDER HANDLERS
+        // =============================================================================
+        
+        document.getElementById('stabilize-interval').addEventListener('input', (e) => {
+            stabilizeInterval = parseInt(e.target.value);
+            document.getElementById('stabilize-interval-val').textContent = stabilizeInterval + 's';
+        });
+        
+        document.getElementById('move-speed').addEventListener('input', (e) => {
+            moveSpeedMultiplier = parseFloat(e.target.value);
+            document.getElementById('move-speed-val').textContent = Math.round(moveSpeedMultiplier * 100) + '%';
+        });
+        
+        document.getElementById('mouse-sens').addEventListener('input', (e) => {
+            document.getElementById('mouse-sens-val').textContent = e.target.value + 'x';
+        });
+        
+        document.getElementById('auto-stabilize').addEventListener('change', (e) => {
+            autoStabilizeEnabled = e.target.checked;
+        });
+        
+        // =============================================================================
+        // EVENT LISTENERS
+        // =============================================================================
+        
+        document.addEventListener('keydown', handleKeyDown);
+        document.addEventListener('keyup', handleKeyUp);
+        canvas.addEventListener('mousemove', handleMouseMove);
+        canvas.addEventListener('mousedown', handleMouseDown);
+        canvas.addEventListener('mouseup', handleMouseUp);
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+        
+        document.getElementById('passphrase-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') attemptConnect();
+        });
+        
+        window.addEventListener('beforeunload', () => {
+            if (sessionId && currentMachine) {
+                navigator.sendBeacon(
+                    `http://${currentMachine.ip}:${ROUTER_PORT}/release`,
+                    new Blob([JSON.stringify({ session_id: sessionId })], { type: 'application/json' })
+                );
+            }
+            if (ws) ws.close();
+        });
+        
+        // =============================================================================
+        // INIT
+        // =============================================================================
+        
+        loadPassphrase();
+        
+        // Set initial scene prompt
+        document.getElementById('prompt-input').value = SCENES[currentScene].prompt;
+    </script>
+</body>
+</html>

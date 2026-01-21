@@ -1,0 +1,1779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alice in Wonderland | Interactive World</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Quicksand:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --alice-blue: #7ec8e3;
+            --wonderland-purple: #9b6b9e;
+            --tea-party-gold: #f4d03f;
+            --rabbit-pink: #ffb6c1;
+            --cheshire-purple: #8b5cf6;
+            --forest-green: #2d5a27;
+            --card-red: #dc2626;
+            --cream: #fef9e7;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: #fff;
+            font-family: 'Quicksand', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Floating elements background */
+        .magic-bg {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        .floating-card {
+            position: absolute;
+            font-size: 24px;
+            opacity: 0.15;
+            animation: float 20s infinite ease-in-out;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            25% { transform: translateY(-30px) rotate(10deg); }
+            50% { transform: translateY(-10px) rotate(-5deg); }
+            75% { transform: translateY(-40px) rotate(5deg); }
+        }
+
+        /* Header */
+        .header {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 32px;
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(10px);
+            border-bottom: 2px solid rgba(126, 200, 227, 0.3);
+        }
+
+        .logo {
+            font-family: 'Cinzel Decorative', cursive;
+            font-size: 28px;
+            background: linear-gradient(90deg, var(--alice-blue), var(--wonderland-purple), var(--rabbit-pink));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(126, 200, 227, 0.5);
+        }
+
+        .header-stats {
+            display: flex;
+            gap: 24px;
+            font-size: 13px;
+        }
+
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 20px;
+        }
+
+        .stat-icon { font-size: 16px; }
+        .stat-value { color: var(--tea-party-gold); font-weight: 600; }
+
+        .disconnect-btn {
+            background: linear-gradient(135deg, var(--card-red), #991b1b);
+            color: #fff;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 25px;
+            font-family: 'Quicksand', sans-serif;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .disconnect-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(220, 38, 38, 0.5);
+        }
+
+        /* Main Layout */
+        .main {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            height: calc(100vh - 80px);
+        }
+
+        /* Viewport */
+        .viewport {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            max-width: 1024px;
+            aspect-ratio: 16/9;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 
+                0 0 60px rgba(126, 200, 227, 0.3),
+                inset 0 0 60px rgba(0,0,0,0.5);
+            border: 3px solid rgba(126, 200, 227, 0.4);
+        }
+
+        #game-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            background: linear-gradient(180deg, #2d1b4e 0%, #1a1a2e 100%);
+        }
+
+        /* Story Quote Overlay */
+        .story-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 20px 24px;
+            background: linear-gradient(transparent, rgba(0,0,0,0.9));
+            pointer-events: none;
+        }
+
+        .story-quote {
+            font-style: italic;
+            font-size: 14px;
+            color: rgba(255,255,255,0.8);
+            line-height: 1.6;
+            max-height: 60px;
+            overflow: hidden;
+        }
+
+        .story-quote::before { content: '"'; }
+        .story-quote::after { content: '"'; }
+
+        /* Scene Badge */
+        .scene-badge {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(0,0,0,0.7);
+            padding: 10px 16px;
+            border-radius: 30px;
+            border: 2px solid var(--wonderland-purple);
+        }
+
+        .scene-badge-icon { font-size: 20px; }
+        .scene-badge-text {
+            font-family: 'Cinzel Decorative', cursive;
+            font-size: 14px;
+            color: var(--cream);
+        }
+
+        /* Stability indicator */
+        .stability-ring {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: conic-gradient(var(--alice-blue) var(--stability-pct, 100%), rgba(255,255,255,0.1) 0);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .stability-inner {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        /* Stabilize indicator */
+        .stabilize-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            padding: 24px 40px;
+            border-radius: 20px;
+            border: 2px solid var(--cheshire-purple);
+            display: none;
+            text-align: center;
+        }
+
+        .stabilize-indicator.active { display: block; }
+
+        .stabilize-icon {
+            font-size: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .stabilize-text {
+            margin-top: 10px;
+            font-family: 'Cinzel Decorative', cursive;
+            color: var(--cheshire-purple);
+        }
+
+        /* Control Panel */
+        .control-panel {
+            width: 360px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(10px);
+            border-left: 2px solid rgba(126, 200, 227, 0.2);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .panel-section {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .section-title {
+            font-family: 'Cinzel Decorative', cursive;
+            font-size: 16px;
+            color: var(--tea-party-gold);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Scene Cards */
+        .scene-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .scene-card {
+            background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05));
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+
+        .scene-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--alice-blue);
+            box-shadow: 0 10px 30px rgba(126, 200, 227, 0.2);
+        }
+
+        .scene-card.active {
+            border-color: var(--tea-party-gold);
+            background: linear-gradient(135deg, rgba(244, 208, 63, 0.2), rgba(244, 208, 63, 0.1));
+            box-shadow: 0 0 30px rgba(244, 208, 63, 0.3);
+        }
+
+        .scene-card-icon {
+            font-size: 36px;
+            margin-bottom: 8px;
+        }
+
+        .scene-card-title {
+            font-family: 'Cinzel Decorative', cursive;
+            font-size: 12px;
+            color: var(--cream);
+        }
+
+        .scene-card-subtitle {
+            font-size: 10px;
+            color: rgba(255,255,255,0.5);
+            margin-top: 4px;
+        }
+
+        /* Launch Button */
+        .launch-btn {
+            width: 100%;
+            padding: 16px;
+            margin-top: 16px;
+            background: linear-gradient(135deg, var(--wonderland-purple), var(--cheshire-purple));
+            border: none;
+            border-radius: 30px;
+            color: #fff;
+            font-family: 'Cinzel Decorative', cursive;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .launch-btn::before {
+            content: '✨';
+            position: absolute;
+            left: 20px;
+            animation: twinkle 1.5s infinite;
+        }
+
+        .launch-btn::after {
+            content: '✨';
+            position: absolute;
+            right: 20px;
+            animation: twinkle 1.5s infinite 0.75s;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+
+        .launch-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 40px rgba(139, 92, 246, 0.5);
+        }
+
+        .launch-btn:disabled {
+            background: #444;
+            cursor: not-allowed;
+        }
+
+        /* Slider styles */
+        .slider-row {
+            display: flex;
+            align-items: center;
+            margin: 12px 0;
+            gap: 12px;
+        }
+
+        .slider-label {
+            font-size: 13px;
+            color: rgba(255,255,255,0.7);
+            min-width: 80px;
+        }
+
+        .slider-value {
+            font-size: 13px;
+            color: var(--alice-blue);
+            min-width: 40px;
+            text-align: right;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--wonderland-purple);
+        }
+
+        /* Toggle */
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 0;
+        }
+
+        .toggle-label {
+            font-size: 13px;
+            color: rgba(255,255,255,0.7);
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 26px;
+        }
+
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background: rgba(255,255,255,0.2);
+            border-radius: 26px;
+            transition: 0.3s;
+        }
+
+        .toggle-slider::before {
+            content: '';
+            position: absolute;
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background: #fff;
+            border-radius: 50%;
+            transition: 0.3s;
+        }
+
+        .toggle-switch input:checked + .toggle-slider {
+            background: var(--wonderland-purple);
+        }
+
+        .toggle-switch input:checked + .toggle-slider::before {
+            transform: translateX(24px);
+        }
+
+        /* Prompt area */
+        .prompt-textarea {
+            width: 100%;
+            background: rgba(0,0,0,0.4);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            color: #fff;
+            padding: 12px;
+            font-family: 'Quicksand', sans-serif;
+            font-size: 12px;
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .prompt-textarea:focus {
+            outline: none;
+            border-color: var(--wonderland-purple);
+        }
+
+        /* Character quote */
+        .character-quote {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(139, 92, 246, 0.1));
+            border-left: 4px solid var(--cheshire-purple);
+            padding: 12px 16px;
+            border-radius: 0 12px 12px 0;
+            margin-top: 12px;
+        }
+
+        .character-name {
+            font-family: 'Cinzel Decorative', cursive;
+            font-size: 12px;
+            color: var(--cheshire-purple);
+            margin-bottom: 4px;
+        }
+
+        .character-text {
+            font-style: italic;
+            font-size: 12px;
+            color: rgba(255,255,255,0.8);
+            line-height: 1.5;
+        }
+
+        /* Keyboard hints */
+        .kbd-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .kbd-item {
+            background: rgba(255,255,255,0.1);
+            padding: 8px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 11px;
+        }
+
+        .kbd-key {
+            display: block;
+            font-weight: 600;
+            color: var(--tea-party-gold);
+            margin-bottom: 2px;
+        }
+
+        .kbd-action {
+            color: rgba(255,255,255,0.5);
+        }
+
+        /* Login Overlay */
+        .login-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+        }
+
+        .login-overlay.hidden { display: none; }
+
+        .login-box {
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(20px);
+            border: 2px solid rgba(126, 200, 227, 0.3);
+            border-radius: 30px;
+            padding: 60px;
+            text-align: center;
+            max-width: 480px;
+            width: 100%;
+            position: relative;
+        }
+
+        .login-decoration {
+            position: absolute;
+            font-size: 60px;
+            opacity: 0.3;
+        }
+
+        .login-decoration.top-left { top: -30px; left: -30px; }
+        .login-decoration.top-right { top: -30px; right: -30px; }
+        .login-decoration.bottom-left { bottom: -30px; left: -30px; }
+        .login-decoration.bottom-right { bottom: -30px; right: -30px; }
+
+        .login-logo {
+            font-family: 'Cinzel Decorative', cursive;
+            font-size: 36px;
+            background: linear-gradient(90deg, var(--alice-blue), var(--wonderland-purple), var(--rabbit-pink));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+
+        .login-subtitle {
+            color: var(--cream);
+            font-size: 16px;
+            margin-bottom: 8px;
+            opacity: 0.8;
+        }
+
+        .login-quote {
+            font-style: italic;
+            color: rgba(255,255,255,0.5);
+            font-size: 13px;
+            margin-bottom: 32px;
+        }
+
+        .login-input {
+            width: 100%;
+            background: rgba(0,0,0,0.4);
+            border: 2px solid rgba(255,255,255,0.2);
+            color: #fff;
+            padding: 16px 24px;
+            font-size: 18px;
+            font-family: 'Quicksand', sans-serif;
+            border-radius: 30px;
+            text-align: center;
+            letter-spacing: 4px;
+            margin-bottom: 20px;
+        }
+
+        .login-input:focus {
+            outline: none;
+            border-color: var(--wonderland-purple);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, var(--wonderland-purple), var(--cheshire-purple));
+            border: none;
+            border-radius: 30px;
+            color: #fff;
+            font-family: 'Cinzel Decorative', cursive;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .login-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 40px rgba(139, 92, 246, 0.5);
+        }
+
+        .login-btn:disabled {
+            background: #444;
+            cursor: not-allowed;
+        }
+
+        .login-status {
+            margin-top: 20px;
+            font-size: 14px;
+            min-height: 20px;
+        }
+
+        .login-status.error { color: var(--card-red); }
+        .login-status.success { color: var(--alice-blue); }
+
+        .retry-controls {
+            margin-top: 14px;
+            padding: 14px 16px;
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 18px;
+            text-align: left;
+        }
+
+        .retry-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 10px;
+            color: rgba(255,255,255,0.75);
+            font-size: 13px;
+        }
+
+        .retry-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .retry-interval {
+            flex: 1;
+        }
+
+        .retry-meta {
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            font-size: 12px;
+            color: rgba(255,255,255,0.55);
+        }
+
+        .stop-retry-btn {
+            background: rgba(220, 38, 38, 0.2);
+            color: #fff;
+            border: 1px solid rgba(220, 38, 38, 0.4);
+            padding: 8px 12px;
+            border-radius: 14px;
+            cursor: pointer;
+            transition: transform 0.2s;
+            white-space: nowrap;
+        }
+
+        .stop-retry-btn:hover {
+            transform: scale(1.02);
+        }
+
+        /* Pause Overlay */
+        .pause-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            border-radius: 20px;
+        }
+
+        .pause-overlay.active { display: flex; }
+
+        .pause-icon { font-size: 60px; margin-bottom: 16px; }
+
+        .pause-title {
+            font-family: 'Cinzel Decorative', cursive;
+            font-size: 32px;
+            color: var(--tea-party-gold);
+        }
+
+        .pause-hint {
+            margin-top: 12px;
+            color: rgba(255,255,255,0.5);
+            font-size: 14px;
+        }
+
+        /* Active keys */
+        .active-keys {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            min-height: 32px;
+        }
+
+        .key-active {
+            background: var(--wonderland-purple);
+            color: #fff;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <!-- Magic Background -->
+    <div class="magic-bg" id="magic-bg"></div>
+
+    <!-- Login Overlay -->
+    <div class="login-overlay" id="login-overlay">
+        <div class="login-box">
+            <div class="login-decoration top-left">🃏</div>
+            <div class="login-decoration top-right">🎩</div>
+            <div class="login-decoration bottom-left">🐰</div>
+            <div class="login-decoration bottom-right">🐱</div>
+            
+            <div class="login-logo">Alice in Wonderland</div>
+            <div class="login-subtitle">An Interactive World Experience</div>
+            <div class="login-quote">"Curiouser and curiouser!"</div>
+            
+            <input type="password" class="login-input" id="passphrase-input" placeholder="Enter passphrase..." value="hack777">
+            <button class="login-btn" id="connect-btn" onclick="attemptConnect()">
+                🗝️ Down the Rabbit Hole
+            </button>
+
+            <div class="retry-controls">
+                <div class="retry-row">
+                    <div class="retry-label">
+                        <label class="toggle-switch" style="margin:0;">
+                            <input type="checkbox" id="auto-retry" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <span>Auto-retry when full</span>
+                    </div>
+                </div>
+                <div class="retry-row">
+                    <span style="min-width:100px;">Retry interval</span>
+                    <input class="retry-interval" type="range" id="retry-interval" min="5" max="30" value="12">
+                    <span class="slider-value" id="retry-interval-val" style="min-width:44px;">12s</span>
+                </div>
+                <div class="retry-meta">
+                    <div id="retry-countdown" style="min-height:16px;"></div>
+                    <button class="stop-retry-btn" id="stop-retry-btn" type="button" style="display:none;">Stop retry</button>
+                </div>
+            </div>
+
+            <div class="login-status" id="login-status"></div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <div class="header" id="game-header" style="display:none;">
+        <div class="logo">🐰 Wonderland</div>
+        <div class="header-stats">
+            <div class="stat">
+                <span class="stat-icon">⏱️</span>
+                <span class="stat-value" id="session-timer">15:00</span>
+            </div>
+            <div class="stat">
+                <span class="stat-icon">🎬</span>
+                <span>FPS:</span>
+                <span class="stat-value" id="fps-display">--</span>
+            </div>
+            <div class="stat">
+                <span class="stat-icon">✨</span>
+                <span>Magic:</span>
+                <span class="stat-value" id="stability-display">100%</span>
+            </div>
+        </div>
+        <button class="disconnect-btn" onclick="disconnect()">Leave Wonderland</button>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main" id="game-main" style="display:none;">
+        <!-- Viewport -->
+        <div class="viewport">
+            <div class="canvas-container">
+                <canvas id="game-canvas" width="1024" height="576"></canvas>
+                
+                <div class="scene-badge" id="scene-badge">
+                    <span class="scene-badge-icon">🐰</span>
+                    <span class="scene-badge-text">Chasing the Rabbit</span>
+                </div>
+
+                <div class="stability-ring" id="stability-ring" style="--stability-pct: 100%;">
+                    <div class="stability-inner" id="stability-inner">100%</div>
+                </div>
+
+                <div class="story-overlay">
+                    <div class="story-quote" id="story-quote">
+                        Alice was beginning to get very tired of sitting by her sister on the bank, when suddenly a White Rabbit with pink eyes ran close by her.
+                    </div>
+                </div>
+
+                <div class="stabilize-indicator" id="stabilize-indicator">
+                    <div class="stabilize-icon">🌀</div>
+                    <div class="stabilize-text">Restoring Magic...</div>
+                </div>
+
+                <div class="pause-overlay" id="pause-overlay">
+                    <div class="pause-icon">🎭</div>
+                    <div class="pause-title">Intermission</div>
+                    <div class="pause-hint">Press P or ESC to continue the adventure</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <!-- Scene Selection -->
+            <div class="panel-section">
+                <div class="section-title">
+                    <span>🗺️</span>
+                    <span>Choose Your Scene</span>
+                </div>
+                
+                <div class="scene-grid">
+                    <div class="scene-card active" data-scene="chase-rabbit" onclick="selectScene(this)">
+                        <div class="scene-card-icon">🐰</div>
+                        <div class="scene-card-title">White Rabbit</div>
+                        <div class="scene-card-subtitle">The Chase Begins</div>
+                    </div>
+                    
+                    <div class="scene-card" data-scene="rabbit-hole" onclick="selectScene(this)">
+                        <div class="scene-card-icon">🕳️</div>
+                        <div class="scene-card-title">Rabbit Hole</div>
+                        <div class="scene-card-subtitle">Down, Down, Down</div>
+                    </div>
+                    
+                    <div class="scene-card" data-scene="tea-party" onclick="selectScene(this)">
+                        <div class="scene-card-icon">🫖</div>
+                        <div class="scene-card-title">Tea Party</div>
+                        <div class="scene-card-subtitle">A Mad Affair</div>
+                    </div>
+                    
+                    <div class="scene-card" data-scene="cheshire-cat" onclick="selectScene(this)">
+                        <div class="scene-card-icon">😸</div>
+                        <div class="scene-card-title">Cheshire Cat</div>
+                        <div class="scene-card-subtitle">Grinning Mystery</div>
+                    </div>
+                </div>
+
+                <button class="launch-btn" id="launch-btn" onclick="launchScene()">
+                    Enter Scene
+                </button>
+            </div>
+
+            <!-- Magic Controls -->
+            <div class="panel-section">
+                <div class="section-title">
+                    <span>✨</span>
+                    <span>Magic Controls</span>
+                </div>
+
+                <div class="toggle-row">
+                    <span class="toggle-label">Auto-Restore Magic</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="auto-stabilize" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+
+                <div class="slider-row">
+                    <span class="slider-label">Restore Every</span>
+                    <input type="range" id="stabilize-interval" min="5" max="30" value="12">
+                    <span class="slider-value" id="stabilize-interval-val">12s</span>
+                </div>
+
+                <div class="slider-row">
+                    <span class="slider-label">Movement</span>
+                    <input type="range" id="move-speed" min="0.2" max="1.0" step="0.1" value="0.5">
+                    <span class="slider-value" id="move-speed-val">50%</span>
+                </div>
+
+                <button class="launch-btn" style="background: linear-gradient(135deg, var(--alice-blue), #3b82f6);" onclick="manualStabilize()">
+                    🌀 Restore Magic Now
+                </button>
+            </div>
+
+            <!-- Character Quote -->
+            <div class="panel-section">
+                <div class="section-title">
+                    <span>💬</span>
+                    <span>Character Wisdom</span>
+                </div>
+                
+                <div class="character-quote" id="character-quote">
+                    <div class="character-name">The Cheshire Cat</div>
+                    <div class="character-text">"We're all mad here. I'm mad. You're mad."</div>
+                </div>
+            </div>
+
+            <!-- Prompt -->
+            <div class="panel-section">
+                <div class="section-title">
+                    <span>📜</span>
+                    <span>Scene Description</span>
+                </div>
+                <textarea class="prompt-textarea" id="prompt-input">Alice chasing the White Rabbit through an enchanted Victorian garden, magical forest, whimsical fantasy world, Disney animation style, colorful flowers, dreamy atmosphere, first person view</textarea>
+            </div>
+
+            <!-- Controls -->
+            <div class="panel-section">
+                <div class="section-title">
+                    <span>🎮</span>
+                    <span>Controls</span>
+                </div>
+                
+                <div class="active-keys" id="active-keys"></div>
+                
+                <div class="kbd-grid">
+                    <div class="kbd-item">
+                        <span class="kbd-key">WASD</span>
+                        <span class="kbd-action">Move</span>
+                    </div>
+                    <div class="kbd-item">
+                        <span class="kbd-key">Mouse</span>
+                        <span class="kbd-action">Look</span>
+                    </div>
+                    <div class="kbd-item">
+                        <span class="kbd-key">Click</span>
+                        <span class="kbd-action">Interact</span>
+                    </div>
+                    <div class="kbd-item">
+                        <span class="kbd-key">U</span>
+                        <span class="kbd-action">Reset</span>
+                    </div>
+                    <div class="kbd-item">
+                        <span class="kbd-key">P</span>
+                        <span class="kbd-action">Pause</span>
+                    </div>
+                    <div class="kbd-item">
+                        <span class="kbd-key">Space</span>
+                        <span class="kbd-action">Jump</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =============================================================================
+        // CONFIGURATION
+        // =============================================================================
+        
+        const ROUTER_PORT = 8000;
+        const MACHINES = [
+            { ip: '50.35.188.29', name: 'Machine 1' },
+            { ip: '50.35.188.64', name: 'Machine 2' },
+            { ip: '50.35.188.72', name: 'Machine 3' },
+        ];
+
+        const SCENES = {
+            'chase-rabbit': {
+                name: 'Chasing the Rabbit',
+                icon: '🐰',
+                prompt: 'Alice chasing the White Rabbit through an enchanted Victorian garden, magical whimsical forest, fantasy wonderland, vibrant colorful flowers and mushrooms, dreamy ethereal atmosphere, Disney animation style, first person perspective, running through tall grass',
+                quote: 'Alice was beginning to get very tired of sitting by her sister on the bank, when suddenly a White Rabbit with pink eyes ran close by her.',
+                character: { name: 'The White Rabbit', text: 'Oh dear! Oh dear! I shall be late!' }
+            },
+            'rabbit-hole': {
+                name: 'Down the Rabbit Hole',
+                icon: '🕳️',
+                prompt: 'Falling down a magical rabbit hole tunnel, floating furniture, clocks, teacups, books and shelves rushing past, swirling colors, dreamlike descent, Alice in Wonderland style, whimsical objects floating, first person falling view, magical glowing atmosphere',
+                quote: 'Down, down, down. Would the fall never come to an end? The well was very deep, with cupboards and book-shelves lining the walls.',
+                character: { name: 'Alice', text: 'I wonder how many miles I have fallen by this time?' }
+            },
+            'tea-party': {
+                name: 'Mad Tea Party',
+                icon: '🫖',
+                prompt: 'Mad Hatter tea party scene, long table with colorful teacups and teapots, whimsical garden setting, March Hare and Dormouse, fairy tale forest backdrop, magical floating pastries, Disney fantasy style, warm golden afternoon light, first person seated at table',
+                quote: 'There was a table set out under a tree in front of the house, and the March Hare and the Hatter were having tea at it.',
+                character: { name: 'The Mad Hatter', text: 'Why is a raven like a writing desk?' }
+            },
+            'cheshire-cat': {
+                name: 'Cheshire Cat',
+                icon: '😸',
+                prompt: 'Mysterious Cheshire Cat appearing in enchanted dark forest, glowing purple grin floating in shadows, magical swirling mist, giant mushrooms and twisted trees, ethereal moonlight, Disney Wonderland style, mystical atmosphere, first person looking up at grinning cat',
+                quote: 'The Cat only grinned when it saw Alice. It looked good-natured, she thought: still it had very long claws and a great many teeth.',
+                character: { name: 'The Cheshire Cat', text: 'We are all mad here. I am mad. You are mad.' }
+            }
+        };
+
+        // =============================================================================
+        // STATE
+        // =============================================================================
+        
+        let ws = null;
+        let sessionId = null;
+        let currentMachine = null;
+        let currentPort = null;
+        let passphrase = '';
+        
+        let frameCount = 0;
+        let lastFpsUpdate = Date.now();
+        let fps = 0;
+        
+        let sessionStartTime = null;
+        let sessionDuration = 900;
+        
+        let activeKeys = new Set();
+        let isPaused = false;
+        let currentScene = 'chase-rabbit';
+        
+        let stabilityScore = 100;
+        let lastStabilizeTime = Date.now();
+        let autoStabilizeEnabled = true;
+        let stabilizeInterval = 12;
+        let moveSpeedMultiplier = 0.5;
+
+        let autoRetryEnabled = true;
+        let retryIntervalSec = 12;
+        let retryTimeoutId = null;
+        let retryCountdownIntervalId = null;
+        let retryNextAtMs = null;
+
+        let currentSeedBase64 = null;
+        let currentScenePrompt = null;
+
+        let launchDebounceId = null;
+        let launchInProgress = false;
+        
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // =============================================================================
+        // MAGIC BACKGROUND
+        // =============================================================================
+
+        function createMagicBackground() {
+            const container = document.getElementById('magic-bg');
+            const symbols = ['🃏', '♠️', '♥️', '♦️', '♣️', '🎩', '🐰', '🫖', '☕', '🍄', '🌹', '⏰', '🗝️', '🐱'];
+            
+            for (let i = 0; i < 30; i++) {
+                const el = document.createElement('div');
+                el.className = 'floating-card';
+                el.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+                el.style.left = Math.random() * 100 + '%';
+                el.style.top = Math.random() * 100 + '%';
+                el.style.animationDelay = Math.random() * 20 + 's';
+                el.style.animationDuration = (15 + Math.random() * 20) + 's';
+                container.appendChild(el);
+            }
+        }
+
+        // =============================================================================
+        // CONNECTION
+        // =============================================================================
+
+        function loadPassphrase() {
+            const saved = localStorage.getItem('ow_passphrase');
+            if (saved) document.getElementById('passphrase-input').value = saved;
+        }
+
+        function savePassphrase() {
+            localStorage.setItem('ow_passphrase', document.getElementById('passphrase-input').value);
+        }
+
+        function sleep(ms) {
+            return new Promise((r) => setTimeout(r, ms));
+        }
+
+        function buildSceneSeedDataUrl(sceneKey) {
+            const W = 1024;
+            const H = 576;
+            const c = document.createElement('canvas');
+            c.width = W;
+            c.height = H;
+            const g = c.getContext('2d');
+
+            const setTitle = (title) => {
+                g.fillStyle = 'rgba(0,0,0,0.55)';
+                g.fillRect(0, 0, W, 70);
+                g.fillStyle = 'rgba(255,255,255,0.92)';
+                g.font = '600 28px Quicksand, system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+                g.fillText(title, 24, 44);
+            };
+
+            if (sceneKey === 'chase-rabbit') {
+                const sky = g.createLinearGradient(0, 0, 0, H);
+                sky.addColorStop(0, '#7ec8e3');
+                sky.addColorStop(0.55, '#b7f0ff');
+                sky.addColorStop(1, '#2d5a27');
+                g.fillStyle = sky;
+                g.fillRect(0, 0, W, H);
+
+                g.fillStyle = 'rgba(255,255,255,0.12)';
+                for (let i = 0; i < 28; i++) {
+                    const x = (i / 28) * W;
+                    g.beginPath();
+                    g.arc(x, 110 + Math.sin(i) * 18, 80 + (i % 6) * 6, 0, Math.PI * 2);
+                    g.fill();
+                }
+
+                g.fillStyle = 'rgba(255, 255, 255, 0.18)';
+                g.beginPath();
+                g.moveTo(W * 0.44, H);
+                g.bezierCurveTo(W * 0.46, H * 0.72, W * 0.52, H * 0.52, W * 0.58, H * 0.30);
+                g.lineTo(W * 0.64, H * 0.30);
+                g.bezierCurveTo(W * 0.56, H * 0.52, W * 0.50, H * 0.72, W * 0.48, H);
+                g.closePath();
+                g.fill();
+
+                g.font = '80px system-ui, Apple Color Emoji, Segoe UI Emoji';
+                g.fillStyle = 'rgba(255,255,255,0.9)';
+                g.fillText('🐰', W * 0.70, H * 0.42);
+                g.font = '46px system-ui, Apple Color Emoji, Segoe UI Emoji';
+                g.fillText('🌹', W * 0.12, H * 0.78);
+                g.fillText('🍄', W * 0.18, H * 0.84);
+                g.fillText('⏰', W * 0.78, H * 0.56);
+
+                setTitle('Chasing the White Rabbit');
+            } else if (sceneKey === 'rabbit-hole') {
+                const bg = g.createRadialGradient(W * 0.52, H * 0.55, 10, W * 0.52, H * 0.55, H);
+                bg.addColorStop(0, '#ffffff');
+                bg.addColorStop(0.12, '#bcd7ff');
+                bg.addColorStop(0.3, '#5b3b8f');
+                bg.addColorStop(1, '#0b1020');
+                g.fillStyle = bg;
+                g.fillRect(0, 0, W, H);
+
+                g.strokeStyle = 'rgba(255,255,255,0.18)';
+                g.lineWidth = 4;
+                for (let i = 0; i < 16; i++) {
+                    const r = 18 + i * 22;
+                    g.beginPath();
+                    g.arc(W * 0.52, H * 0.55, r, i * 0.35, i * 0.35 + Math.PI * 1.25);
+                    g.stroke();
+                }
+
+                g.fillStyle = 'rgba(255,255,255,0.22)';
+                for (let i = 0; i < 24; i++) {
+                    const x = (Math.random() * W) | 0;
+                    const y = (Math.random() * H) | 0;
+                    g.fillRect(x, y, 10 + (i % 6) * 6, 6);
+                }
+
+                g.font = '72px system-ui, Apple Color Emoji, Segoe UI Emoji';
+                g.fillStyle = 'rgba(255,255,255,0.92)';
+                g.fillText('🕳️', W * 0.18, H * 0.46);
+                g.fillText('📚', W * 0.76, H * 0.32);
+                g.fillText('🫖', W * 0.72, H * 0.72);
+                g.fillText('⏰', W * 0.20, H * 0.78);
+
+                setTitle('Down the Rabbit Hole');
+            } else if (sceneKey === 'tea-party') {
+                const bg = g.createLinearGradient(0, 0, 0, H);
+                bg.addColorStop(0, '#ffe9b2');
+                bg.addColorStop(0.5, '#f4d03f');
+                bg.addColorStop(1, '#3a2a1a');
+                g.fillStyle = bg;
+                g.fillRect(0, 0, W, H);
+
+                g.fillStyle = 'rgba(0,0,0,0.22)';
+                g.fillRect(0, H * 0.58, W, H * 0.42);
+
+                g.fillStyle = 'rgba(255,255,255,0.16)';
+                g.fillRect(0, H * 0.64, W, 18);
+                g.fillRect(0, H * 0.72, W, 12);
+
+                g.font = '84px system-ui, Apple Color Emoji, Segoe UI Emoji';
+                g.fillStyle = 'rgba(255,255,255,0.95)';
+                g.fillText('🎩', W * 0.16, H * 0.46);
+                g.fillText('🫖', W * 0.46, H * 0.50);
+                g.fillText('🍰', W * 0.70, H * 0.52);
+                g.font = '54px system-ui, Apple Color Emoji, Segoe UI Emoji';
+                g.fillText('☕', W * 0.30, H * 0.80);
+                g.fillText('🍄', W * 0.78, H * 0.82);
+
+                setTitle('A Mad Tea-Party');
+            } else if (sceneKey === 'cheshire-cat') {
+                const bg = g.createLinearGradient(0, 0, 0, H);
+                bg.addColorStop(0, '#2a145c');
+                bg.addColorStop(0.55, '#0f172a');
+                bg.addColorStop(1, '#050510');
+                g.fillStyle = bg;
+                g.fillRect(0, 0, W, H);
+
+                g.fillStyle = 'rgba(139, 92, 246, 0.12)';
+                for (let i = 0; i < 24; i++) {
+                    g.beginPath();
+                    g.arc((Math.random() * W) | 0, (Math.random() * H) | 0, 18 + (i % 7) * 5, 0, Math.PI * 2);
+                    g.fill();
+                }
+
+                g.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+                g.lineWidth = 10;
+                g.beginPath();
+                g.arc(W * 0.58, H * 0.52, 120, 0.12 * Math.PI, 0.88 * Math.PI);
+                g.stroke();
+
+                g.fillStyle = 'rgba(255, 255, 255, 0.55)';
+                g.beginPath();
+                g.arc(W * 0.52, H * 0.44, 16, 0, Math.PI * 2);
+                g.arc(W * 0.64, H * 0.44, 16, 0, Math.PI * 2);
+                g.fill();
+
+                g.font = '78px system-ui, Apple Color Emoji, Segoe UI Emoji';
+                g.fillStyle = 'rgba(255,255,255,0.92)';
+                g.fillText('😸', W * 0.18, H * 0.56);
+                g.font = '44px system-ui, Apple Color Emoji, Segoe UI Emoji';
+                g.fillText('🍄', W * 0.18, H * 0.84);
+                g.fillText('🌙', W * 0.78, H * 0.24);
+
+                setTitle('The Cheshire Cat');
+            } else {
+                g.fillStyle = '#0b1020';
+                g.fillRect(0, 0, W, H);
+                setTitle('Wonderland');
+            }
+
+            return c.toDataURL('image/png');
+        }
+
+        function clearRetryTimers() {
+            if (retryTimeoutId) {
+                clearTimeout(retryTimeoutId);
+                retryTimeoutId = null;
+            }
+            if (retryCountdownIntervalId) {
+                clearInterval(retryCountdownIntervalId);
+                retryCountdownIntervalId = null;
+            }
+            retryNextAtMs = null;
+            const cd = document.getElementById('retry-countdown');
+            if (cd) cd.textContent = '';
+            const stopBtn = document.getElementById('stop-retry-btn');
+            if (stopBtn) stopBtn.style.display = 'none';
+        }
+
+        function startRetryCountdown() {
+            const cd = document.getElementById('retry-countdown');
+            const stopBtn = document.getElementById('stop-retry-btn');
+            if (stopBtn) stopBtn.style.display = 'inline-flex';
+
+            if (retryCountdownIntervalId) clearInterval(retryCountdownIntervalId);
+            retryCountdownIntervalId = setInterval(() => {
+                if (!retryNextAtMs) {
+                    if (cd) cd.textContent = '';
+                    return;
+                }
+                const remaining = Math.max(0, Math.ceil((retryNextAtMs - Date.now()) / 1000));
+                if (cd) cd.textContent = remaining > 0 ? `Retrying in ${remaining}s...` : 'Retrying now...';
+            }, 250);
+        }
+
+        function scheduleRetry(reason) {
+            if (!autoRetryEnabled) return;
+            if (ws && ws.readyState === WebSocket.OPEN) return;
+            if (retryTimeoutId) return;
+
+            const interval = Math.max(5, Math.min(30, retryIntervalSec || 12));
+            retryNextAtMs = Date.now() + interval * 1000;
+            setLoginStatus(reason, 'error');
+
+            startRetryCountdown();
+            retryTimeoutId = setTimeout(() => {
+                retryTimeoutId = null;
+                attemptConnect();
+            }, interval * 1000);
+        }
+
+        async function tryClaimGPU(machine) {
+            const url = `http://${machine.ip}:${ROUTER_PORT}/claim?key=${encodeURIComponent(passphrase)}`;
+            const response = await fetch(url, {
+                method: 'GET',
+                mode: 'cors',
+            });
+            return await response.json();
+        }
+        
+        async function attemptConnect() {
+            passphrase = document.getElementById('passphrase-input').value.trim();
+            if (!passphrase) {
+                setLoginStatus('Please enter a passphrase', 'error');
+                return;
+            }
+            
+            savePassphrase();
+            document.getElementById('connect-btn').disabled = true;
+            setLoginStatus('Following the White Rabbit...', '');
+            
+            let anyReachable = false;
+            for (const machine of MACHINES) {
+                try {
+                    setLoginStatus(`Knocking at ${machine.name}...`, '');
+                    const result = await tryClaimGPU(machine);
+                    anyReachable = true;
+                    if (result?.success) {
+                        sessionId = result.session_id;
+                        currentPort = result.port;
+                        currentMachine = machine;
+                        connectWebSocket(machine.ip, result.port);
+                        return;
+                    }
+
+                    if (result?.error === 'invalid_key') {
+                        clearRetryTimers();
+                        setLoginStatus('That passphrase doesn’t open any doors. Check it and try again.', 'error');
+                        document.getElementById('connect-btn').disabled = false;
+                        return;
+                    }
+
+                    // no_gpu_available -> try next machine
+                } catch (e) {
+                    console.log(`Failed to claim GPU on ${machine.name}:`, e);
+                }
+            }
+
+            document.getElementById('connect-btn').disabled = false;
+            if (!anyReachable) {
+                scheduleRetry('Cannot reach Wonderland servers (network). Auto-retry is on.');
+            } else {
+                scheduleRetry('All passages to Wonderland are occupied. Auto-retry is on.');
+            }
+        }
+        
+        function connectWebSocket(ip, port) {
+            const wsUrl = `ws://${ip}:${port}/ws?session_id=${sessionId}`;
+            ws = new WebSocket(wsUrl);
+            
+            ws.onopen = () => {
+                setLoginStatus('Welcome to Wonderland!', 'success');
+                clearRetryTimers();
+                showGameInterface();
+                startSession();
+            };
+            
+            ws.onmessage = (event) => {
+                // Overworld servers may send JSON messages OR binary frame payloads.
+                // Support both to maximize compatibility.
+                if (typeof event.data === 'string') {
+                    try {
+                        const data = JSON.parse(event.data);
+                        if (data?.type === 'frame') {
+                            // hb-pier-wave-lab.html handles frames via JSON; we mirror that here.
+                            // Common field names observed: data.image (base64) or data.data.
+                            const b64 = data.image || data.data;
+                            if (b64) {
+                                const img = new Image();
+                                img.onload = () => {
+                                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                                    frameCount++;
+                                    updateStability();
+                                };
+                                img.src = `data:image/jpeg;base64,${b64}`;
+                            }
+                        }
+                    } catch (e) {
+                        // Ignore non-JSON messages.
+                    }
+                    return;
+                }
+
+                if (event.data instanceof Blob) {
+                    const img = new Image();
+                    img.onload = () => {
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        URL.revokeObjectURL(img.src);
+                        frameCount++;
+                        updateStability();
+                    };
+                    img.src = URL.createObjectURL(event.data);
+                }
+            };
+            
+            ws.onclose = () => disconnect();
+            ws.onerror = (e) => console.error('WebSocket error:', e);
+        }
+        
+        function disconnect() {
+            if (sessionId && currentMachine) {
+                fetch(`http://${currentMachine.ip}:${ROUTER_PORT}/release`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ session_id: sessionId })
+                }).catch(() => {});
+            }
+            
+            if (ws) { ws.close(); ws = null; }
+            sessionId = null;
+            currentMachine = null;
+            showLoginInterface();
+        }
+
+        // =============================================================================
+        // UI
+        // =============================================================================
+        
+        function setLoginStatus(msg, type) {
+            const el = document.getElementById('login-status');
+            el.textContent = msg;
+            el.className = 'login-status ' + (type || '');
+        }
+        
+        function showGameInterface() {
+            document.getElementById('login-overlay').classList.add('hidden');
+            document.getElementById('game-header').style.display = 'flex';
+            document.getElementById('game-main').style.display = 'flex';
+        }
+        
+        function showLoginInterface() {
+            document.getElementById('login-overlay').classList.remove('hidden');
+            document.getElementById('game-header').style.display = 'none';
+            document.getElementById('game-main').style.display = 'none';
+            document.getElementById('connect-btn').disabled = false;
+        }
+        
+        function startSession() {
+            sessionStartTime = Date.now();
+            lastStabilizeTime = Date.now();
+            
+            setInterval(updateSessionTimer, 1000);
+            setInterval(updateFPS, 1000);
+            setInterval(checkAutoStabilize, 1000);
+            
+            setTimeout(() => launchScene(), 500);
+        }
+
+        // =============================================================================
+        // SCENE MANAGEMENT
+        // =============================================================================
+        
+        function selectScene(card) {
+            document.querySelectorAll('.scene-card').forEach(c => c.classList.remove('active'));
+            card.classList.add('active');
+            currentScene = card.dataset.scene;
+            
+            const scene = SCENES[currentScene];
+            document.getElementById('prompt-input').value = scene.prompt;
+            currentScenePrompt = scene.prompt;
+            document.getElementById('story-quote').textContent = scene.quote;
+            document.getElementById('scene-badge').innerHTML = `
+                <span class="scene-badge-icon">${scene.icon}</span>
+                <span class="scene-badge-text">${scene.name}</span>
+            `;
+            
+            const charQuote = document.getElementById('character-quote');
+            charQuote.innerHTML = `
+                <div class="character-name">${scene.character.name}</div>
+                <div class="character-text">"${scene.character.text}"</div>
+            `;
+
+            const dataUrl = buildSceneSeedDataUrl(currentScene);
+            currentSeedBase64 = dataUrl.split(',')[1];
+            const img = new Image();
+            img.onload = () => {
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            };
+            img.src = dataUrl;
+
+            // If you're already connected, switching scenes should feel immediate.
+            // Debounce to avoid spamming when you click multiple cards quickly.
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                if (launchDebounceId) clearTimeout(launchDebounceId);
+                launchDebounceId = setTimeout(() => {
+                    launchDebounceId = null;
+                    launchScene();
+                }, 250);
+            }
+        }
+        
+        function sendPrompt(prompt) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            ws.send(JSON.stringify({
+                type: 'prompt',
+                prompt: prompt,
+            }));
+        }
+        
+        async function launchScene() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert('Not connected to Wonderland');
+                return;
+            }
+
+            if (launchInProgress) return;
+            launchInProgress = true;
+            
+            const scene = SCENES[currentScene];
+
+            currentScenePrompt = document.getElementById('prompt-input').value.trim() || scene.prompt;
+
+            const launchBtn = document.getElementById('launch-btn');
+            if (launchBtn) launchBtn.disabled = true;
+            document.getElementById('stabilize-indicator').classList.add('active');
+
+            if (!currentSeedBase64) {
+                const dataUrl = buildSceneSeedDataUrl(currentScene);
+                currentSeedBase64 = dataUrl.split(',')[1];
+            }
+
+            if (currentSeedBase64) {
+                ws.send(JSON.stringify({ type: 'seed_image', data: currentSeedBase64 }));
+                ws.send(JSON.stringify({ type: 'reset' }));
+                await sleep(140);
+            }
+
+            if (currentScenePrompt) {
+                sendPrompt(currentScenePrompt);
+            }
+
+            stabilityScore = 100;
+            lastStabilizeTime = Date.now();
+            updateStabilityDisplay();
+
+            setTimeout(() => {
+                document.getElementById('stabilize-indicator').classList.remove('active');
+                if (launchBtn) launchBtn.disabled = false;
+                launchInProgress = false;
+            }, 600);
+        }
+
+        // =============================================================================
+        // STABILITY
+        // =============================================================================
+        
+        function updateStability() {
+            const elapsed = (Date.now() - lastStabilizeTime) / 1000;
+            stabilityScore = Math.max(0, 100 - (elapsed * 3));
+            updateStabilityDisplay();
+        }
+        
+        function updateStabilityDisplay() {
+            const pct = Math.round(stabilityScore);
+            document.getElementById('stability-display').textContent = pct + '%';
+            document.getElementById('stability-inner').textContent = pct + '%';
+            document.getElementById('stability-ring').style.setProperty('--stability-pct', pct + '%');
+        }
+        
+        function checkAutoStabilize() {
+            if (!autoStabilizeEnabled || !ws || ws.readyState !== WebSocket.OPEN) return;
+            
+            const elapsed = (Date.now() - lastStabilizeTime) / 1000;
+            if (elapsed >= stabilizeInterval) manualStabilize();
+        }
+        
+        function manualStabilize() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            
+            document.getElementById('stabilize-indicator').classList.add('active');
+
+            if (!currentSeedBase64) {
+                const dataUrl = buildSceneSeedDataUrl(currentScene);
+                currentSeedBase64 = dataUrl.split(',')[1];
+            }
+
+            if (currentSeedBase64) {
+                ws.send(JSON.stringify({ type: 'seed_image', data: currentSeedBase64 }));
+            }
+            ws.send(JSON.stringify({ type: 'reset' }));
+            if (currentScenePrompt) {
+                setTimeout(() => sendPrompt(currentScenePrompt), 120);
+            }
+            
+            stabilityScore = 100;
+            lastStabilizeTime = Date.now();
+            updateStabilityDisplay();
+            
+            setTimeout(() => {
+                document.getElementById('stabilize-indicator').classList.remove('active');
+            }, 800);
+        }
+
+        // =============================================================================
+        // INPUT
+        // =============================================================================
+        
+        function handleKeyDown(e) {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            
+            if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+                togglePause();
+                return;
+            }
+            
+            if (e.key === 'u' || e.key === 'U') {
+                manualStabilize();
+                return;
+            }
+            
+            if (isPaused) return;
+            
+            const key = e.key.toUpperCase();
+            if (!activeKeys.has(key)) {
+                activeKeys.add(key);
+                updateActiveKeysDisplay();
+                sendInput(key, true);
+            }
+        }
+        
+        function handleKeyUp(e) {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            
+            const key = e.key.toUpperCase();
+            if (activeKeys.has(key)) {
+                activeKeys.delete(key);
+                updateActiveKeysDisplay();
+                sendInput(key, false);
+            }
+        }
+        
+        function sendInput(key, pressed) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            
+            const keyMap = { 'W': 'w', 'A': 'a', 'S': 's', 'D': 'd', 'SHIFT': 'shift', ' ': 'space' };
+            const mappedKey = keyMap[key] || key.toLowerCase();
+            
+            ws.send(JSON.stringify({
+                type: 'input',
+                data: { key: mappedKey, pressed, speed_multiplier: moveSpeedMultiplier }
+            }));
+        }
+        
+        function handleMouseMove(e) {
+            if (!ws || ws.readyState !== WebSocket.OPEN || isPaused) return;
+            if (document.pointerLockElement !== canvas) return;
+            
+            ws.send(JSON.stringify({
+                type: 'mouse',
+                data: { dx: e.movementX * moveSpeedMultiplier, dy: e.movementY * moveSpeedMultiplier }
+            }));
+        }
+        
+        function handleMouseDown(e) {
+            if (document.pointerLockElement !== canvas) {
+                canvas.requestPointerLock();
+                return;
+            }
+            
+            if (!ws || ws.readyState !== WebSocket.OPEN || isPaused) return;
+            
+            const button = e.button === 0 ? 'left' : e.button === 2 ? 'right' : 'middle';
+            ws.send(JSON.stringify({ type: 'mouse_button', data: { button, pressed: true } }));
+        }
+        
+        function handleMouseUp(e) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            const button = e.button === 0 ? 'left' : e.button === 2 ? 'right' : 'middle';
+            ws.send(JSON.stringify({ type: 'mouse_button', data: { button, pressed: false } }));
+        }
+        
+        function togglePause() {
+            isPaused = !isPaused;
+            document.getElementById('pause-overlay').classList.toggle('active', isPaused);
+            if (isPaused) {
+                document.exitPointerLock();
+                activeKeys.clear();
+                updateActiveKeysDisplay();
+            }
+        }
+        
+        function updateActiveKeysDisplay() {
+            document.getElementById('active-keys').innerHTML = Array.from(activeKeys)
+                .map(k => `<span class="key-active">${k}</span>`).join('');
+        }
+
+        // =============================================================================
+        // DISPLAY
+        // =============================================================================
+        
+        function updateFPS() {
+            fps = frameCount;
+            frameCount = 0;
+            document.getElementById('fps-display').textContent = fps;
+        }
+        
+        function updateSessionTimer() {
+            if (!sessionStartTime) return;
+            const elapsed = Math.floor((Date.now() - sessionStartTime) / 1000);
+            const remaining = Math.max(0, sessionDuration - elapsed);
+            const mins = Math.floor(remaining / 60);
+            const secs = remaining % 60;
+            document.getElementById('session-timer').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // =============================================================================
+        // SLIDER HANDLERS
+        // =============================================================================
+        
+        document.getElementById('stabilize-interval').addEventListener('input', (e) => {
+            stabilizeInterval = parseInt(e.target.value);
+            document.getElementById('stabilize-interval-val').textContent = stabilizeInterval + 's';
+        });
+        
+        document.getElementById('move-speed').addEventListener('input', (e) => {
+            moveSpeedMultiplier = parseFloat(e.target.value);
+            document.getElementById('move-speed-val').textContent = Math.round(moveSpeedMultiplier * 100) + '%';
+        });
+        
+        document.getElementById('auto-stabilize').addEventListener('change', (e) => {
+            autoStabilizeEnabled = e.target.checked;
+        });
+
+        document.getElementById('retry-interval').addEventListener('input', (e) => {
+            retryIntervalSec = parseInt(e.target.value);
+            document.getElementById('retry-interval-val').textContent = retryIntervalSec + 's';
+        });
+
+        document.getElementById('auto-retry').addEventListener('change', (e) => {
+            autoRetryEnabled = e.target.checked;
+            if (!autoRetryEnabled) {
+                clearRetryTimers();
+            }
+        });
+
+        document.getElementById('stop-retry-btn').addEventListener('click', () => {
+            autoRetryEnabled = false;
+            const el = document.getElementById('auto-retry');
+            if (el) el.checked = false;
+            clearRetryTimers();
+            setLoginStatus('Auto-retry stopped. Click the button to try again.', '');
+        });
+
+        // =============================================================================
+        // EVENT LISTENERS
+        // =============================================================================
+        
+        document.addEventListener('keydown', handleKeyDown);
+        document.addEventListener('keyup', handleKeyUp);
+        canvas.addEventListener('mousemove', handleMouseMove);
+        canvas.addEventListener('mousedown', handleMouseDown);
+        canvas.addEventListener('mouseup', handleMouseUp);
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+        
+        document.getElementById('passphrase-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') attemptConnect();
+        });
+        
+        window.addEventListener('beforeunload', () => {
+            if (sessionId && currentMachine) {
+                navigator.sendBeacon(
+                    `http://${currentMachine.ip}:${ROUTER_PORT}/release`,
+                    new Blob([JSON.stringify({ session_id: sessionId })], { type: 'application/json' })
+                );
+            }
+            if (ws) ws.close();
+        });
+
+        // =============================================================================
+        // INIT
+        // =============================================================================
+        
+        createMagicBackground();
+        loadPassphrase();
+
+        (function initAutoRetryUI() {
+            const retryEl = document.getElementById('auto-retry');
+            if (retryEl) autoRetryEnabled = !!retryEl.checked;
+
+            const intervalEl = document.getElementById('retry-interval');
+            if (intervalEl) {
+                retryIntervalSec = Math.max(5, Math.min(30, parseInt(intervalEl.value || '12')));
+                intervalEl.value = String(retryIntervalSec);
+                const valEl = document.getElementById('retry-interval-val');
+                if (valEl) valEl.textContent = retryIntervalSec + 's';
+            }
+        })();
+    </script>
+</body>
+</html>

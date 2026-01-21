@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Overworld Hackathon 2026 | Wave Simulation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ocean-dark: #0a1628;
+            --ocean-mid: #0d2847;
+            --ocean-light: #1a4a7a;
+            --foam-white: #e8f4fc;
+            --accent-cyan: #00d4ff;
+            --accent-teal: #00b894;
+            --accent-gold: #ffd700;
+            --text-primary: #ffffff;
+            --text-secondary: rgba(255,255,255,0.7);
+            --text-muted: rgba(255,255,255,0.5);
+            --glass-bg: rgba(255,255,255,0.08);
+            --glass-border: rgba(255,255,255,0.12);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--ocean-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animated ocean background */
+        .ocean-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: linear-gradient(180deg, 
+                #0a1628 0%, 
+                #0d2847 30%, 
+                #1a4a7a 60%, 
+                #0d2847 100%);
+        }
+
+        .wave-layer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 200%;
+            height: 200px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'%3E%3Cpath d='M0,60 C150,120 350,0 600,60 C850,120 1050,0 1200,60 L1200,120 L0,120 Z' fill='rgba(0,212,255,0.1)'/%3E%3C/svg%3E");
+            background-size: 50% 100%;
+            animation: waveMove 8s linear infinite;
+        }
+
+        .wave-layer:nth-child(2) {
+            opacity: 0.5;
+            animation-duration: 12s;
+            animation-direction: reverse;
+            bottom: -20px;
+        }
+
+        .wave-layer:nth-child(3) {
+            opacity: 0.3;
+            animation-duration: 16s;
+            bottom: -40px;
+        }
+
+        @keyframes waveMove {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        /* Navigation */
+        nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            padding: 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(10, 22, 40, 0.9);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-teal));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 32px;
+        }
+
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            transition: color 0.2s;
+        }
+
+        .nav-links a:hover {
+            color: var(--accent-cyan);
+        }
+
+        /* Hero Section */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 120px 40px 80px;
+            position: relative;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 100px;
+            font-size: 13px;
+            color: var(--accent-cyan);
+            margin-bottom: 24px;
+        }
+
+        .hero-badge::before {
+            content: '🌊';
+        }
+
+        .hero h1 {
+            font-size: clamp(48px, 8vw, 96px);
+            font-weight: 700;
+            line-height: 1.1;
+            margin-bottom: 24px;
+            background: linear-gradient(135deg, #fff 0%, var(--accent-cyan) 50%, var(--accent-teal) 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero-subtitle {
+            font-size: clamp(18px, 2.5vw, 24px);
+            color: var(--text-secondary);
+            max-width: 600px;
+            line-height: 1.6;
+            margin-bottom: 48px;
+        }
+
+        .hero-cta {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 16px 32px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.3s;
+            cursor: pointer;
+            border: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-teal));
+            color: #000;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 40px rgba(0, 212, 255, 0.3);
+        }
+
+        .btn-secondary {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.15);
+        }
+
+        .scroll-indicator {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-muted);
+            font-size: 12px;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateX(-50%) translateY(0); }
+            50% { transform: translateX(-50%) translateY(8px); }
+        }
+
+        /* Sections */
+        section {
+            padding: 120px 40px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .section-header {
+            text-align: center;
+            margin-bottom: 64px;
+        }
+
+        .section-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--accent-cyan);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 16px;
+        }
+
+        .section-title {
+            font-size: clamp(32px, 5vw, 48px);
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+
+        .section-desc {
+            font-size: 18px;
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+
+        /* Scene Cards */
+        .scenes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 24px;
+            margin-top: 48px;
+        }
+
+        .scene-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            overflow: hidden;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .scene-card:hover {
+            transform: translateY(-8px);
+            border-color: var(--accent-cyan);
+            box-shadow: 0 20px 60px rgba(0, 212, 255, 0.15);
+        }
+
+        .scene-card.active {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 0 2px var(--accent-cyan);
+        }
+
+        .scene-preview {
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: linear-gradient(135deg, var(--ocean-mid), var(--ocean-light));
+            position: relative;
+            overflow: hidden;
+        }
+
+        .scene-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.9;
+        }
+
+        .scene-preview-placeholder {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+        }
+
+        .scene-info {
+            padding: 20px;
+        }
+
+        .scene-name {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .scene-desc {
+            font-size: 14px;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        /* Math Section */
+        .math-section {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 48px;
+            margin-top: 48px;
+        }
+
+        .math-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 48px;
+            margin-top: 32px;
+        }
+
+        .math-block {
+            background: rgba(0,0,0,0.3);
+            border-radius: 16px;
+            padding: 24px;
+        }
+
+        .math-block h4 {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--accent-cyan);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .math-formula {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            background: rgba(0, 212, 255, 0.1);
+            border: 1px solid rgba(0, 212, 255, 0.2);
+            border-radius: 8px;
+            padding: 16px;
+            margin: 12px 0;
+            overflow-x: auto;
+        }
+
+        .math-explanation {
+            font-size: 14px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        /* Parameter List */
+        .param-list {
+            display: grid;
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .param-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+        }
+
+        .param-name {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .param-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            color: var(--accent-cyan);
+        }
+
+        /* Journey Section */
+        .journey-timeline {
+            position: relative;
+            padding-left: 40px;
+            margin-top: 48px;
+        }
+
+        .journey-timeline::before {
+            content: '';
+            position: absolute;
+            left: 7px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: linear-gradient(180deg, var(--accent-cyan), var(--accent-teal), transparent);
+        }
+
+        .journey-item {
+            position: relative;
+            padding-bottom: 48px;
+        }
+
+        .journey-item::before {
+            content: '';
+            position: absolute;
+            left: -40px;
+            top: 4px;
+            width: 16px;
+            height: 16px;
+            background: var(--ocean-dark);
+            border: 2px solid var(--accent-cyan);
+            border-radius: 50%;
+        }
+
+        .journey-item.challenge::before {
+            border-color: var(--accent-gold);
+        }
+
+        .journey-time {
+            font-size: 12px;
+            color: var(--accent-cyan);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        .journey-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .journey-desc {
+            font-size: 15px;
+            color: var(--text-secondary);
+            line-height: 1.7;
+        }
+
+        /* Lessons Learned */
+        .lessons-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 24px;
+            margin-top: 48px;
+        }
+
+        .lesson-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 32px;
+            text-align: center;
+        }
+
+        .lesson-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .lesson-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .lesson-desc {
+            font-size: 14px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        /* Demo Section */
+        .demo-container {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            overflow: hidden;
+            margin-top: 48px;
+        }
+
+        .demo-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .demo-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .demo-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+        }
+
+        .status-dot.connected {
+            background: var(--accent-teal);
+            box-shadow: 0 0 8px var(--accent-teal);
+        }
+
+        .demo-canvas-wrapper {
+            aspect-ratio: 16/9;
+            background: #000;
+            position: relative;
+        }
+
+        #demo-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .demo-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.7);
+            gap: 16px;
+        }
+
+        .demo-overlay.hidden {
+            display: none;
+        }
+
+        .demo-controls {
+            display: flex;
+            gap: 12px;
+            padding: 20px 24px;
+            border-top: 1px solid var(--glass-border);
+            flex-wrap: wrap;
+        }
+
+        .demo-controls input {
+            flex: 1;
+            min-width: 200px;
+            padding: 12px 16px;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+
+        .demo-controls input:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 80px 40px;
+            border-top: 1px solid var(--glass-border);
+        }
+
+        .footer-logo {
+            font-size: 32px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-teal));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 16px;
+        }
+
+        .footer-text {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            nav {
+                padding: 16px 20px;
+            }
+            
+            .nav-links {
+                display: none;
+            }
+
+            section {
+                padding: 80px 20px;
+            }
+
+            .math-section {
+                padding: 24px;
+            }
+
+            .demo-controls {
+                flex-direction: column;
+            }
+
+            .demo-controls input {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="ocean-bg">
+        <div class="wave-layer"></div>
+        <div class="wave-layer"></div>
+        <div class="wave-layer"></div>
+    </div>
+
+    <nav>
+        <div class="logo">OVERWORLD</div>
+        <div class="nav-links">
+            <a href="#scenes">Scenes</a>
+            <a href="#math">The Math</a>
+            <a href="#journey">Our Journey</a>
+            <a href="#demo">Live Demo</a>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <section class="hero">
+        <div class="hero-badge">Overworld Hackathon 2026</div>
+        <h1>Wave Simulation<br>Meets AI</h1>
+        <p class="hero-subtitle">
+            An exploration of Gerstner wave mathematics and real-time world model rendering 
+            at Huntington Beach Pier — where physics meets generative AI.
+        </p>
+        <div class="hero-cta">
+            <a href="#demo" class="btn btn-primary">
+                🌊 Try Live Demo
+            </a>
+            <a href="#journey" class="btn btn-secondary">
+                📖 Read Our Story
+            </a>
+        </div>
+        <div class="scroll-indicator">
+            <span>Scroll to explore</span>
+            <span>↓</span>
+        </div>
+    </section>
+
+    <!-- Scenes -->
+    <section id="scenes">
+        <div class="section-header">
+            <div class="section-label">Preloaded Scenes</div>
+            <h2 class="section-title">Huntington Beach Views</h2>
+            <p class="section-desc">
+                Each scene captures a unique perspective of Huntington Beach Pier, 
+                ready to be brought to life by the world model.
+            </p>
+        </div>
+
+        <div class="scenes-grid">
+            <div class="scene-card" data-scene="surf" onclick="selectScene(this)">
+                <div class="scene-preview">
+                    <div class="scene-preview-placeholder">🏄‍♂️</div>
+                </div>
+                <div class="scene-info">
+                    <div class="scene-name">Surfing at HB Pier</div>
+                    <div class="scene-desc">Classic Surf City USA view with surfers riding Gerstner-modeled waves near the iconic pier.</div>
+                </div>
+            </div>
+
+            <div class="scene-card active" data-scene="underwater" onclick="selectScene(this)">
+                <div class="scene-preview">
+                    <div class="scene-preview-placeholder">🐠</div>
+                </div>
+                <div class="scene-info">
+                    <div class="scene-name">Underwater View</div>
+                    <div class="scene-desc">Beneath the surface, looking up at the pier pylons with light rays filtering through the waves.</div>
+                </div>
+            </div>
+
+            <div class="scene-card" data-scene="sunset" onclick="selectScene(this)">
+                <div class="scene-preview">
+                    <div class="scene-preview-placeholder">🌅</div>
+                </div>
+                <div class="scene-info">
+                    <div class="scene-name">Golden Hour</div>
+                    <div class="scene-desc">The pier silhouetted against a spectacular Pacific sunset with golden reflections on the water.</div>
+                </div>
+            </div>
+
+            <div class="scene-card" data-scene="storm" onclick="selectScene(this)">
+                <div class="scene-preview">
+                    <div class="scene-preview-placeholder">⛈️</div>
+                </div>
+                <div class="scene-info">
+                    <div class="scene-name">Storm Swell</div>
+                    <div class="scene-desc">Dramatic storm conditions with large swells and moody skies over the pier.</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Math Section -->
+    <section id="math">
+        <div class="section-header">
+            <div class="section-label">The Science</div>
+            <h2 class="section-title">Gerstner Wave Mathematics</h2>
+            <p class="section-desc">
+                The physics behind realistic ocean wave simulation, 
+                from 19th-century mathematics to modern GPU rendering.
+            </p>
+        </div>
+
+        <div class="math-section">
+            <div class="math-grid">
+                <div class="math-block">
+                    <h4>📐 Wave Position Formula</h4>
+                    <div class="math-formula">
+x = x₀ - Σ (Qᵢ × Aᵢ × Dᵢ.x × sin(ωᵢt - kᵢ·x₀))
+y = Σ Aᵢ × cos(ωᵢt - kᵢ·x₀)
+                    </div>
+                    <p class="math-explanation">
+                        The Gerstner wave formula creates realistic circular motion for water particles. 
+                        Unlike simple sine waves, particles trace circular orbits that flatten with depth.
+                    </p>
+                </div>
+
+                <div class="math-block">
+                    <h4>🌊 Dispersion Relation</h4>
+                    <div class="math-formula">
+ω² = gk × tanh(kd)
+where:
+  ω = angular frequency
+  g = gravity (9.81 m/s²)
+  k = wave number (2π/λ)
+  d = water depth
+                    </div>
+                    <p class="math-explanation">
+                        Deep water waves travel faster with longer wavelengths. 
+                        This creates the characteristic spreading of wave groups in the ocean.
+                    </p>
+                </div>
+
+                <div class="math-block">
+                    <h4>⚡ Steepness Parameter</h4>
+                    <div class="math-formula">
+Q = steepness / (ωᵢ × Aᵢ × n)
+steepness ∈ [0, 1]
+                    </div>
+                    <p class="math-explanation">
+                        Controls wave sharpness. Values near 1 create peaked, breaking waves. 
+                        Lower values produce gentle rolling swells.
+                    </p>
+                </div>
+
+                <div class="math-block">
+                    <h4>🔄 Multi-Component Synthesis</h4>
+                    <div class="math-formula">
+Wave = Σⁿᵢ₌₁ Gerstner(Aᵢ, λᵢ, θᵢ, φᵢ)
+n = 4-8 components typical
+                    </div>
+                    <p class="math-explanation">
+                        Real ocean surfaces combine multiple wave trains. 
+                        We sum 4-8 Gerstner components with varied amplitudes, wavelengths, and directions.
+                    </p>
+                </div>
+            </div>
+
+            <div class="param-list" style="margin-top: 32px;">
+                <h4 style="margin-bottom: 16px; color: var(--accent-cyan);">🎛️ Our Simulation Parameters</h4>
+                <div class="param-item">
+                    <span class="param-name">Dominant Wavelength</span>
+                    <span class="param-value">18 meters</span>
+                </div>
+                <div class="param-item">
+                    <span class="param-name">Wave Amplitude</span>
+                    <span class="param-value">0.8 meters</span>
+                </div>
+                <div class="param-item">
+                    <span class="param-name">Steepness Factor</span>
+                    <span class="param-value">0.55</span>
+                </div>
+                <div class="param-item">
+                    <span class="param-name">Wave Components</span>
+                    <span class="param-value">6 superimposed</span>
+                </div>
+                <div class="param-item">
+                    <span class="param-name">Swell Direction</span>
+                    <span class="param-value">270° (West)</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Journey -->
+    <section id="journey">
+        <div class="section-header">
+            <div class="section-label">Behind The Scenes</div>
+            <h2 class="section-title">Our Hackathon Journey</h2>
+            <p class="section-desc">
+                The story of building a wave simulation for the Overworld platform — 
+                the wins, the challenges, and the lessons learned.
+            </p>
+        </div>
+
+        <div class="journey-timeline">
+            <div class="journey-item">
+                <div class="journey-time">The Vision</div>
+                <div class="journey-title">Bringing Huntington Beach to Life</div>
+                <div class="journey-desc">
+                    We set out to create an immersive, real-time simulation of Huntington Beach Pier 
+                    using the Overworld world model. The goal: combine mathematical wave physics with 
+                    AI-powered rendering to create something that felt alive and authentic.
+                </div>
+            </div>
+
+            <div class="journey-item">
+                <div class="journey-time">The Approach</div>
+                <div class="journey-title">Gerstner Waves as Seed Images</div>
+                <div class="journey-desc">
+                    We implemented a Gerstner wave generator in JavaScript, creating animated seed images 
+                    that could guide the world model. The idea was to provide physically accurate wave 
+                    patterns that the AI could enhance with realistic textures and lighting.
+                </div>
+            </div>
+
+            <div class="journey-item challenge">
+                <div class="journey-time" style="color: var(--accent-gold);">The Challenge</div>
+                <div class="journey-title">Bridging Math and AI</div>
+                <div class="journey-desc">
+                    Here's where we got honest: the full vision didn't quite come together. 
+                    The world model struggled to maintain the precise wave physics from our seed images. 
+                    The mathematical accuracy we carefully coded would drift as the AI rendered its interpretation.
+                    <br><br>
+                    <strong style="color: var(--accent-gold);">What we learned:</strong> There's a fundamental 
+                    tension between deterministic physics simulations and generative AI. The model wants to 
+                    create its own "interpretation" of waves, not precisely follow our Gerstner equations.
+                </div>
+            </div>
+
+            <div class="journey-item">
+                <div class="journey-time">The Pivot</div>
+                <div class="journey-title">Embracing the Hybrid Approach</div>
+                <div class="journey-desc">
+                    Rather than fighting the model, we learned to work with it. The seed images became 
+                    "suggestions" — providing the overall mood and wave scale while letting the AI 
+                    handle the fine details. Not what we planned, but genuinely beautiful in its own way.
+                </div>
+            </div>
+        </div>
+
+        <div class="lessons-grid">
+            <div class="lesson-card">
+                <div class="lesson-icon">🎯</div>
+                <div class="lesson-title">Seed Images Matter</div>
+                <div class="lesson-desc">
+                    The initial seed dramatically influences the output. 
+                    Well-composed, high-contrast seeds produce more stable results.
+                </div>
+            </div>
+
+            <div class="lesson-card">
+                <div class="lesson-icon">🔄</div>
+                <div class="lesson-title">Reset Often</div>
+                <div class="lesson-desc">
+                    World model outputs drift over time. Regular resets to the seed 
+                    image maintain visual coherence and prevent artifacts.
+                </div>
+            </div>
+
+            <div class="lesson-card">
+                <div class="lesson-icon">🐌</div>
+                <div class="lesson-title">Move Slowly</div>
+                <div class="lesson-desc">
+                    Fast movements create temporal inconsistencies. 
+                    Gentle camera motion produces far better results.
+                </div>
+            </div>
+
+            <div class="lesson-card">
+                <div class="lesson-icon">✨</div>
+                <div class="lesson-title">Prompts Are Poetry</div>
+                <div class="lesson-desc">
+                    Descriptive, atmospheric prompts work better than technical ones. 
+                    "Golden sunset reflections" beats "specular highlights."
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Demo -->
+    <section id="demo">
+        <div class="section-header">
+            <div class="section-label">Try It Yourself</div>
+            <h2 class="section-title">Live Demo</h2>
+            <p class="section-desc">
+                Connect to the Overworld servers and experience the wave simulation firsthand.
+            </p>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 320px; gap: 24px; margin-top: 48px;">
+            <!-- Main Demo Area -->
+            <div class="demo-container" style="margin-top: 0;">
+                <div class="demo-header">
+                    <div class="demo-title">🌊 HB Pier Wave Simulation</div>
+                    <div class="demo-status">
+                        <span class="status-dot" id="status-dot"></span>
+                        <span id="connection-status">Disconnected</span>
+                    </div>
+                </div>
+                <div class="demo-canvas-wrapper">
+                    <canvas id="demo-canvas" width="1024" height="576"></canvas>
+                    <div class="demo-overlay" id="demo-overlay">
+                        <div style="font-size: 48px;">🌊</div>
+                        <div style="font-size: 18px; color: var(--text-secondary);">Enter passphrase to connect</div>
+                    </div>
+                </div>
+                <div class="demo-controls">
+                    <input type="password" id="passphrase-input" placeholder="Enter passphrase" value="hack777">
+                    <button class="btn btn-primary" id="connect-btn" onclick="attemptConnect()">
+                        Connect
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sidebar: Wave Controls + Gerstner Preview -->
+            <div style="display: flex; flex-direction: column; gap: 16px;">
+                <!-- Live Gerstner Preview -->
+                <div style="background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 16px; padding: 20px;">
+                    <h3 style="font-size: 14px; font-weight: 600; color: var(--accent-cyan); margin-bottom: 12px;">📐 Live Gerstner Waves</h3>
+                    <canvas id="gerstner-preview" width="280" height="140" style="width: 100%; border-radius: 8px; background: #0d2847;"></canvas>
+                    
+                    <!-- Wave Parameter Sliders -->
+                    <div style="margin-top: 16px;">
+                        <div class="slider-row">
+                            <label>Wavelength</label>
+                            <input type="range" id="slider-lambda" min="5" max="40" step="1" value="18">
+                            <span id="gerstner-lambda">18m</span>
+                        </div>
+                        <div class="slider-row">
+                            <label>Amplitude</label>
+                            <input type="range" id="slider-amp" min="0.2" max="2.0" step="0.1" value="0.8">
+                            <span id="gerstner-amp">0.8m</span>
+                        </div>
+                        <div class="slider-row">
+                            <label>Steepness</label>
+                            <input type="range" id="slider-steep" min="0.1" max="0.9" step="0.05" value="0.55">
+                            <span id="gerstner-steep">0.55</span>
+                        </div>
+                        <div class="slider-row">
+                            <label>Components</label>
+                            <input type="range" id="slider-components" min="1" max="8" step="1" value="6">
+                            <span id="gerstner-components">6</span>
+                        </div>
+                    </div>
+
+                    <!-- Wave Presets -->
+                    <div style="margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button class="preset-btn" onclick="applyWavePreset('calm')">🌊 Calm</button>
+                        <button class="preset-btn" onclick="applyWavePreset('moderate')">🏄 Moderate</button>
+                        <button class="preset-btn" onclick="applyWavePreset('storm')">⛈️ Storm</button>
+                    </div>
+                </div>
+
+                <!-- Scene Quick Select -->
+                <div style="background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 16px; padding: 20px;">
+                    <h3 style="font-size: 14px; font-weight: 600; color: var(--accent-cyan); margin-bottom: 12px;">🎬 Scene</h3>
+                    <select id="scene-select" class="scene-select" onchange="quickSelectSceneFromDropdown(this.value)">
+                        <option value="surf">🏄‍♂️ Surfing at HB Pier</option>
+                        <option value="underwater" selected>🐠 Underwater View</option>
+                        <option value="sunset">🌅 Golden Hour</option>
+                        <option value="storm">⛈️ Storm Swell</option>
+                    </select>
+                    
+                    <div style="display: flex; gap: 8px; margin-top: 12px;">
+                        <button class="btn btn-primary" style="flex: 1;" onclick="launchScene()">
+                            🚀 Launch
+                        </button>
+                        <button class="btn btn-secondary" style="flex: 1;" onclick="regenerateWaves()">
+                            🔄 Regenerate
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <style>
+            .slider-row {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                margin-bottom: 12px;
+            }
+            .slider-row label {
+                font-size: 12px;
+                color: var(--text-muted);
+                min-width: 80px;
+            }
+            .slider-row input[type="range"] {
+                flex: 1;
+                height: 4px;
+                background: rgba(0,0,0,0.3);
+                border-radius: 2px;
+                -webkit-appearance: none;
+                appearance: none;
+            }
+            .slider-row input[type="range"]::-webkit-slider-thumb {
+                -webkit-appearance: none;
+                width: 14px;
+                height: 14px;
+                background: var(--accent-cyan);
+                border-radius: 50%;
+                cursor: pointer;
+                box-shadow: 0 0 8px rgba(0, 212, 255, 0.5);
+            }
+            .slider-row span {
+                font-size: 12px;
+                color: var(--accent-cyan);
+                min-width: 40px;
+                text-align: right;
+                font-family: 'JetBrains Mono', monospace;
+            }
+            .preset-btn {
+                padding: 8px 12px;
+                background: rgba(0,0,0,0.3);
+                border: 1px solid var(--glass-border);
+                border-radius: 6px;
+                color: var(--text-primary);
+                font-size: 12px;
+                cursor: pointer;
+                transition: all 0.2s;
+            }
+            .preset-btn:hover {
+                background: rgba(0, 212, 255, 0.15);
+                border-color: var(--accent-cyan);
+            }
+            .scene-select {
+                width: 100%;
+                padding: 12px 16px;
+                background: rgba(0,0,0,0.3);
+                border: 1px solid var(--glass-border);
+                border-radius: 8px;
+                color: var(--text-primary);
+                font-size: 14px;
+                cursor: pointer;
+                -webkit-appearance: none;
+                appearance: none;
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2300d4ff' d='M2 4l4 4 4-4'/%3E%3C/svg%3E");
+                background-repeat: no-repeat;
+                background-position: right 12px center;
+            }
+            .scene-select:focus {
+                outline: none;
+                border-color: var(--accent-cyan);
+            }
+            @media (max-width: 900px) {
+                #demo > div:first-of-type {
+                    grid-template-columns: 1fr !important;
+                }
+            }
+        </style>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-logo">OVERWORLD</div>
+        <p class="footer-text">
+            Overworld Hackathon 2026 — Built with 🌊 and ☕
+        </p>
+    </footer>
+
+    <script>
+        // =============================================================================
+        // CONFIGURATION
+        // =============================================================================
+        
+        const ROUTER_PORT = 8000;
+        const MACHINES = [
+            { ip: '50.35.188.29', name: 'Machine 1' },
+            { ip: '50.35.188.64', name: 'Machine 2' },
+            { ip: '50.35.188.72', name: 'Machine 3' },
+        ];
+
+        const SCENES = {
+            'surf': {
+                name: 'Surfing at HB Pier',
+                prompt: 'Surfing at Huntington Beach pier, California, surfers riding perfect waves, golden sunlight, ocean spray, beautiful blue-green water, professional surf photography, cinematic, Gerstner wave motion',
+                seed: 'Overworld-HB-Wave-Seed.png',
+                waves: { lambda: 18, amp: 0.9, steep: 0.6, components: 6 },
+                waveDesc: 'medium period swell, clean surf conditions, 3-4 foot waves'
+            },
+            'underwater': {
+                name: 'Underwater View',
+                prompt: 'Underwater view looking up at pier pylons, light rays filtering through gentle waves above, fish swimming, bubbles rising, clear turquoise water, Huntington Beach pier from below, caustic light patterns',
+                seed: 'Overworld-HB-2B3D-2.png',
+                waves: { lambda: 25, amp: 0.5, steep: 0.3, components: 4 },
+                waveDesc: 'gentle rolling swells seen from below, undulating surface, soft wave motion'
+            },
+            'sunset': {
+                name: 'Golden Hour',
+                prompt: 'Huntington Beach pier at sunset, golden hour, silhouette, beautiful orange and pink sky, golden reflections dancing on calm water, peaceful ocean swells, cinematic photography, warm light',
+                seed: 'Overworld-HB-Wave-Seed.png',
+                waves: { lambda: 30, amp: 0.4, steep: 0.25, components: 3 },
+                waveDesc: 'long period gentle swells, glassy calm conditions, smooth rolling waves'
+            },
+            'storm': {
+                name: 'Storm Swell',
+                prompt: 'Dramatic storm at Huntington Beach pier, large powerful waves crashing, churning whitewater, moody dark clouds, stormy Pacific ocean, dramatic lighting, wind-blown spray, dangerous conditions',
+                seed: 'Overworld-HB-2B3D-3.png',
+                waves: { lambda: 10, amp: 1.8, steep: 0.8, components: 8 },
+                waveDesc: 'short period storm chop, large steep waves, chaotic multi-directional swell'
+            }
+        };
+
+        // =============================================================================
+        // STATE
+        // =============================================================================
+        
+        let ws = null;
+        let sessionId = null;
+        let currentMachine = null;
+        let currentPort = null;
+        let passphrase = '';
+        let currentScene = 'underwater';
+        let currentSeedBase64 = null;
+
+        const canvas = document.getElementById('demo-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // =============================================================================
+        // SCENE SELECTION
+        // =============================================================================
+
+        function selectScene(card) {
+            document.querySelectorAll('.scene-card').forEach(c => c.classList.remove('active'));
+            card.classList.add('active');
+            currentScene = card.dataset.scene;
+            
+            // Sync dropdown
+            document.getElementById('scene-select').value = currentScene;
+            
+            // Apply scene's wave parameters
+            applySceneWaveParams(currentScene);
+            
+            // If connected, auto-launch
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                launchScene();
+            }
+        }
+
+        function quickSelectSceneFromDropdown(scene) {
+            currentScene = scene;
+            
+            // Sync scene cards
+            document.querySelectorAll('.scene-card').forEach(c => c.classList.remove('active'));
+            document.querySelector(`.scene-card[data-scene="${scene}"]`)?.classList.add('active');
+            
+            // Apply scene's wave parameters
+            applySceneWaveParams(scene);
+        }
+
+        function applySceneWaveParams(sceneName) {
+            const scene = SCENES[sceneName];
+            if (!scene?.waves) return;
+            
+            const w = scene.waves;
+            document.getElementById('slider-lambda').value = w.lambda;
+            document.getElementById('slider-amp').value = w.amp;
+            document.getElementById('slider-steep').value = w.steep;
+            document.getElementById('slider-components').value = w.components;
+            
+            updateWaveParams();
+        }
+
+        // =============================================================================
+        // WAVE PARAMETER CONTROLS
+        // =============================================================================
+
+        const WAVE_PRESETS = {
+            calm: { lambda: 25, amp: 0.4, steep: 0.3, components: 4 },
+            moderate: { lambda: 18, amp: 0.8, steep: 0.55, components: 6 },
+            storm: { lambda: 12, amp: 1.5, steep: 0.75, components: 8 }
+        };
+
+        function updateWaveParams() {
+            WAVE_PARAMS.lambda = parseFloat(document.getElementById('slider-lambda').value);
+            WAVE_PARAMS.amp = parseFloat(document.getElementById('slider-amp').value);
+            WAVE_PARAMS.steep = parseFloat(document.getElementById('slider-steep').value);
+            WAVE_PARAMS.components = parseInt(document.getElementById('slider-components').value);
+            
+            // Update display values
+            document.getElementById('gerstner-lambda').textContent = WAVE_PARAMS.lambda + 'm';
+            document.getElementById('gerstner-amp').textContent = WAVE_PARAMS.amp.toFixed(1) + 'm';
+            document.getElementById('gerstner-steep').textContent = WAVE_PARAMS.steep.toFixed(2);
+            document.getElementById('gerstner-components').textContent = WAVE_PARAMS.components;
+        }
+
+        function applyWavePreset(presetName) {
+            const preset = WAVE_PRESETS[presetName];
+            if (!preset) return;
+            
+            document.getElementById('slider-lambda').value = preset.lambda;
+            document.getElementById('slider-amp').value = preset.amp;
+            document.getElementById('slider-steep').value = preset.steep;
+            document.getElementById('slider-components').value = preset.components;
+            
+            updateWaveParams();
+        }
+
+        function bindSliders() {
+            ['slider-lambda', 'slider-amp', 'slider-steep', 'slider-components'].forEach(id => {
+                document.getElementById(id)?.addEventListener('input', updateWaveParams);
+            });
+        }
+
+        function regenerateWaves() {
+            // Reset the wave animation time for a fresh start
+            gerstnerTime = 0;
+            
+            // If connected, resend with updated wave-based prompt (keeps stable seed)
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                const scene = SCENES[currentScene];
+                const fullPrompt = buildScenePrompt(scene);
+                
+                ws.send(JSON.stringify({ type: 'reset' }));
+                setTimeout(() => {
+                    ws.send(JSON.stringify({ type: 'prompt', prompt: fullPrompt }));
+                }, 100);
+            }
+        }
+
+        // =============================================================================
+        // CONNECTION
+        // =============================================================================
+
+        function loadPassphrase() {
+            const saved = localStorage.getItem('ow_passphrase');
+            if (saved) document.getElementById('passphrase-input').value = saved;
+        }
+
+        function savePassphrase() {
+            localStorage.setItem('ow_passphrase', document.getElementById('passphrase-input').value);
+        }
+
+        async function tryClaimGPU(machine) {
+            const url = `http://${machine.ip}:${ROUTER_PORT}/claim?key=${encodeURIComponent(passphrase)}`;
+            const response = await fetch(url, { method: 'GET', mode: 'cors' });
+            return await response.json();
+        }
+
+        function setStatus(msg, connected = false) {
+            document.getElementById('connection-status').textContent = msg;
+            document.getElementById('status-dot').classList.toggle('connected', connected);
+        }
+
+        async function attemptConnect() {
+            passphrase = document.getElementById('passphrase-input').value.trim();
+            if (!passphrase) {
+                setStatus('Enter passphrase');
+                return;
+            }
+            
+            savePassphrase();
+            document.getElementById('connect-btn').disabled = true;
+            setStatus('Connecting...');
+            
+            for (const machine of MACHINES) {
+                try {
+                    setStatus(`Trying ${machine.name}...`);
+                    const result = await tryClaimGPU(machine);
+                    
+                    if (result?.success) {
+                        sessionId = result.session_id;
+                        currentPort = result.port;
+                        currentMachine = machine;
+                        connectWebSocket(machine.ip, result.port);
+                        return;
+                    } else if (result?.error === 'invalid_key') {
+                        setStatus('Invalid passphrase');
+                        document.getElementById('connect-btn').disabled = false;
+                        return;
+                    }
+                } catch (e) {
+                    console.log(`Failed: ${machine.name}`, e);
+                }
+            }
+            
+            setStatus('All slots full. Try again.');
+            document.getElementById('connect-btn').disabled = false;
+        }
+
+        function connectWebSocket(ip, port) {
+            const wsUrl = `ws://${ip}:${port}/ws?session_id=${sessionId}`;
+            ws = new WebSocket(wsUrl);
+            
+            ws.onopen = () => {
+                setStatus('Connected!', true);
+                document.getElementById('demo-overlay').classList.add('hidden');
+                document.getElementById('connect-btn').textContent = 'Disconnect';
+                document.getElementById('connect-btn').onclick = disconnect;
+                document.getElementById('connect-btn').disabled = false;
+                
+                // Auto-launch default scene
+                setTimeout(() => launchScene(), 500);
+            };
+            
+            ws.onmessage = (event) => {
+                if (typeof event.data === 'string') {
+                    try {
+                        const data = JSON.parse(event.data);
+                        if (data?.type === 'frame') {
+                            const b64 = data.image || data.data;
+                            if (b64) {
+                                const img = new Image();
+                                img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                                img.src = `data:image/jpeg;base64,${b64}`;
+                            }
+                        }
+                    } catch (e) {}
+                    return;
+                }
+
+                if (event.data instanceof Blob) {
+                    const img = new Image();
+                    img.onload = () => {
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        URL.revokeObjectURL(img.src);
+                    };
+                    img.src = URL.createObjectURL(event.data);
+                }
+            };
+            
+            ws.onclose = () => disconnect();
+            ws.onerror = (e) => {
+                console.error('WebSocket error:', e);
+                setStatus('Connection error');
+            };
+        }
+
+        function disconnect() {
+            if (sessionId && currentMachine) {
+                fetch(`http://${currentMachine.ip}:${ROUTER_PORT}/release`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ session_id: sessionId })
+                }).catch(() => {});
+            }
+            
+            if (ws) { ws.close(); ws = null; }
+            sessionId = null;
+            currentMachine = null;
+            
+            setStatus('Disconnected');
+            document.getElementById('demo-overlay').classList.remove('hidden');
+            document.getElementById('connect-btn').textContent = 'Connect';
+            document.getElementById('connect-btn').onclick = attemptConnect;
+            document.getElementById('connect-btn').disabled = false;
+        }
+
+        // =============================================================================
+        // SCENE LAUNCHING
+        // =============================================================================
+
+        function buildScenePrompt(scene) {
+            // Build dynamic prompt with current wave parameters
+            const waveInfo = `${WAVE_PARAMS.lambda}m wavelength, ${WAVE_PARAMS.amp.toFixed(1)}m amplitude waves`;
+            const waveStyle = scene.waveDesc || 'ocean waves';
+            
+            // Special underwater prompt with wave-connected descriptions
+            if (currentScene === 'underwater') {
+                const causticDesc = WAVE_PARAMS.amp > 0.6 
+                    ? 'bright dancing caustic patterns' 
+                    : 'soft diffused light rays';
+                const motionDesc = WAVE_PARAMS.steep > 0.5 
+                    ? 'rapidly undulating surface above' 
+                    : 'gently rolling surface above';
+                const periodDesc = WAVE_PARAMS.lambda > 20 
+                    ? 'long slow swells passing overhead' 
+                    : 'shorter period waves rippling the surface';
+                
+                return `${scene.prompt}, ${causticDesc}, ${motionDesc}, ${periodDesc}, ${waveInfo}, underwater Gerstner wave refraction`;
+            }
+            
+            return `${scene.prompt}, ${waveStyle}, ${waveInfo}`;
+        }
+        
+        async function launchScene() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert('Please connect first');
+                return;
+            }
+            
+            const scene = SCENES[currentScene];
+            const fullPrompt = buildScenePrompt(scene);
+            
+            // Load static seed image for all scenes (keeps key images stable)
+            try {
+                const response = await fetch(scene.seed);
+                const blob = await response.blob();
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    currentSeedBase64 = e.target.result.split(',')[1];
+                    ws.send(JSON.stringify({ type: 'seed_image', data: currentSeedBase64 }));
+                    ws.send(JSON.stringify({ type: 'reset' }));
+                    
+                    setTimeout(() => {
+                        ws.send(JSON.stringify({ type: 'prompt', prompt: fullPrompt }));
+                    }, 100);
+                };
+                reader.readAsDataURL(blob);
+            } catch (e) {
+                console.error('Failed to load seed:', e);
+                ws.send(JSON.stringify({ type: 'prompt', prompt: fullPrompt }));
+            }
+        }
+
+        // =============================================================================
+        // GERSTNER WAVE PREVIEW
+        // =============================================================================
+
+        const gerstnerCanvas = document.getElementById('gerstner-preview');
+        const gerstnerCtx = gerstnerCanvas.getContext('2d');
+        
+        const WAVE_PARAMS = {
+            lambda: 18,      // wavelength in meters
+            amp: 0.8,        // amplitude in meters
+            steep: 0.55,     // steepness [0-1]
+            components: 6,
+            direction: 270
+        };
+
+        function gerstnerY(x, t, params) {
+            let y = 0;
+            const baseK = (2 * Math.PI) / params.lambda;
+            const baseOmega = Math.sqrt(9.81 * baseK);
+            
+            for (let i = 0; i < params.components; i++) {
+                const scale = 1 - (i * 0.12);
+                const k = baseK * (1 + i * 0.3);
+                const omega = Math.sqrt(9.81 * k);
+                const A = params.amp * scale * 0.5;
+                const phase = i * 0.7;
+                y += A * Math.cos(k * x - omega * t + phase);
+            }
+            return y;
+        }
+
+        function drawUnderwaterPreview(t) {
+            const W = gerstnerCanvas.width;
+            const H = gerstnerCanvas.height;
+            
+            // Deep water gradient
+            const waterGrad = gerstnerCtx.createLinearGradient(0, 0, 0, H);
+            waterGrad.addColorStop(0, '#0a3d62');
+            waterGrad.addColorStop(0.5, '#0c2d48');
+            waterGrad.addColorStop(1, '#051a2b');
+            gerstnerCtx.fillStyle = waterGrad;
+            gerstnerCtx.fillRect(0, 0, W, H);
+            
+            // Calculate caustic intensity based on wave parameters
+            const causticScale = WAVE_PARAMS.lambda / 15;
+            const causticIntensity = Math.min(1, WAVE_PARAMS.amp * 1.2);
+            const causticComplexity = WAVE_PARAMS.components;
+            
+            // Draw caustic light rays based on wave motion
+            for (let i = 0; i < causticComplexity * 3; i++) {
+                const baseX = (i / (causticComplexity * 3)) * W;
+                const waveOffset = gerstnerY(baseX / 20, t, WAVE_PARAMS) * 30;
+                const x = baseX + waveOffset;
+                
+                // Light ray from surface
+                const rayWidth = 3 + Math.sin(t * 0.5 + i) * 2;
+                const rayAlpha = 0.15 + Math.sin(t * 0.7 + i * 0.5) * 0.1;
+                
+                gerstnerCtx.beginPath();
+                gerstnerCtx.moveTo(x, 0);
+                gerstnerCtx.lineTo(x + waveOffset * 0.5, H);
+                gerstnerCtx.strokeStyle = `rgba(120, 200, 255, ${rayAlpha * causticIntensity})`;
+                gerstnerCtx.lineWidth = rayWidth * causticScale;
+                gerstnerCtx.stroke();
+            }
+            
+            // Draw undulating surface line at top (viewed from below)
+            gerstnerCtx.beginPath();
+            for (let px = 0; px <= W; px += 2) {
+                const x = (px / W) * WAVE_PARAMS.lambda * 2;
+                const y = gerstnerY(x, t, WAVE_PARAMS);
+                const screenY = 8 + y * 15 * WAVE_PARAMS.steep;
+                if (px === 0) gerstnerCtx.moveTo(px, screenY);
+                else gerstnerCtx.lineTo(px, screenY);
+            }
+            gerstnerCtx.lineTo(W, 0);
+            gerstnerCtx.lineTo(0, 0);
+            gerstnerCtx.closePath();
+            
+            // Bright surface gradient
+            const surfaceGrad = gerstnerCtx.createLinearGradient(0, 0, 0, 25);
+            surfaceGrad.addColorStop(0, `rgba(180, 230, 255, ${0.7 * causticIntensity})`);
+            surfaceGrad.addColorStop(1, 'rgba(80, 160, 200, 0)');
+            gerstnerCtx.fillStyle = surfaceGrad;
+            gerstnerCtx.fill();
+            
+            // Floating particles/bubbles based on wave turbulence
+            const bubbleCount = Math.floor(5 + WAVE_PARAMS.steep * 10);
+            for (let i = 0; i < bubbleCount; i++) {
+                const bx = (Math.sin(t * 0.3 + i * 2.1) * 0.5 + 0.5) * W;
+                const by = (Math.cos(t * 0.4 + i * 1.7) * 0.3 + 0.5) * H;
+                const br = 1 + Math.sin(i) * 0.5;
+                
+                gerstnerCtx.beginPath();
+                gerstnerCtx.arc(bx, by, br, 0, Math.PI * 2);
+                gerstnerCtx.fillStyle = `rgba(200, 240, 255, ${0.3 + Math.sin(t + i) * 0.2})`;
+                gerstnerCtx.fill();
+            }
+            
+            // Wave period indicator text
+            gerstnerCtx.fillStyle = 'rgba(100, 180, 220, 0.6)';
+            gerstnerCtx.font = '10px JetBrains Mono, monospace';
+            gerstnerCtx.fillText(`λ=${WAVE_PARAMS.lambda}m  A=${WAVE_PARAMS.amp.toFixed(1)}m`, 8, H - 8);
+        }
+
+        function drawGerstnerPreview(t) {
+            // Switch between surface and underwater view based on scene
+            if (currentScene === 'underwater') {
+                drawUnderwaterPreview(t);
+                return;
+            }
+            
+            const W = gerstnerCanvas.width;
+            const H = gerstnerCanvas.height;
+            const midY = H * 0.55;
+            const scaleY = H * 0.25;
+            
+            // Sky gradient
+            const skyGrad = gerstnerCtx.createLinearGradient(0, 0, 0, midY);
+            skyGrad.addColorStop(0, '#1a4a7a');
+            skyGrad.addColorStop(1, '#0d2847');
+            gerstnerCtx.fillStyle = skyGrad;
+            gerstnerCtx.fillRect(0, 0, W, midY);
+            
+            // Water gradient
+            const waterGrad = gerstnerCtx.createLinearGradient(0, midY, 0, H);
+            waterGrad.addColorStop(0, '#0d2847');
+            waterGrad.addColorStop(1, '#0a1628');
+            gerstnerCtx.fillStyle = waterGrad;
+            gerstnerCtx.fillRect(0, midY, W, H - midY);
+            
+            // Draw wave surface
+            gerstnerCtx.beginPath();
+            gerstnerCtx.moveTo(0, midY);
+            
+            for (let px = 0; px <= W; px += 2) {
+                const x = (px / W) * WAVE_PARAMS.lambda * 2;
+                const y = gerstnerY(x, t, WAVE_PARAMS);
+                const screenY = midY - y * scaleY;
+                gerstnerCtx.lineTo(px, screenY);
+            }
+            
+            gerstnerCtx.lineTo(W, H);
+            gerstnerCtx.lineTo(0, H);
+            gerstnerCtx.closePath();
+            
+            // Wave fill with gradient
+            const waveGrad = gerstnerCtx.createLinearGradient(0, midY - scaleY, 0, H);
+            waveGrad.addColorStop(0, 'rgba(0, 212, 255, 0.6)');
+            waveGrad.addColorStop(0.3, 'rgba(0, 184, 148, 0.4)');
+            waveGrad.addColorStop(1, 'rgba(10, 22, 40, 0.9)');
+            gerstnerCtx.fillStyle = waveGrad;
+            gerstnerCtx.fill();
+            
+            // Wave crest highlight
+            gerstnerCtx.beginPath();
+            for (let px = 0; px <= W; px += 2) {
+                const x = (px / W) * WAVE_PARAMS.lambda * 2;
+                const y = gerstnerY(x, t, WAVE_PARAMS);
+                const screenY = midY - y * scaleY;
+                if (px === 0) gerstnerCtx.moveTo(px, screenY);
+                else gerstnerCtx.lineTo(px, screenY);
+            }
+            gerstnerCtx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+            gerstnerCtx.lineWidth = 2;
+            gerstnerCtx.stroke();
+        }
+
+        let gerstnerTime = 0;
+        function animateGerstner() {
+            gerstnerTime += 0.03;
+            drawGerstnerPreview(gerstnerTime);
+            requestAnimationFrame(animateGerstner);
+        }
+
+        // =============================================================================
+        // INIT
+        // =============================================================================
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadPassphrase();
+            bindSliders();
+            
+            // Apply default scene's wave parameters
+            applySceneWaveParams(currentScene);
+            
+            // Draw initial canvas state
+            ctx.fillStyle = '#0d2847';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = 'rgba(255,255,255,0.1)';
+            ctx.font = '24px Inter';
+            ctx.textAlign = 'center';
+            ctx.fillText('🌊 Ready to connect', canvas.width/2, canvas.height/2);
+            
+            // Enter key to connect
+            document.getElementById('passphrase-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') attemptConnect();
+            });
+            
+            // Start Gerstner wave animation
+            animateGerstner();
+        });
+    </script>
+</body>
+</html>

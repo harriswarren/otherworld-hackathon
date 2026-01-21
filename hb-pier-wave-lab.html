@@ -1,0 +1,1867 @@
+<!DOCTYPE html>
+<!--
+  Smoke tests:
+  - Load page; passphrase field shows hack777 (or your saved value).
+  - Wave Lab panel renders; preview animates.
+  - EXPORT SEED PNG downloads hb_pier_gerstner_seed.png.
+  - APPLY WAVE PROMPT updates Prompt and triggers APPLY PROMPT.
+  - Drag seed PNG into Upload Seed Image, then click UPLOAD & RESET.
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>over.world</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #0a0a0a;
+            color: #fff;
+            font-family: 'Courier New', monospace;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        h1 {
+            color: #00ff88;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px #00ff8855;
+        }
+        
+        .container {
+            max-width: 1400px;
+            width: 100%;
+        }
+        
+        /* Login Panel */
+        #login-panel {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            max-width: 400px;
+            margin: 100px auto;
+        }
+        
+        #login-panel input {
+            background: #0a0a0a;
+            border: 1px solid #444;
+            color: #fff;
+            padding: 12px 20px;
+            font-size: 18px;
+            width: 100%;
+            margin: 20px 0;
+            border-radius: 4px;
+            text-align: center;
+            letter-spacing: 4px;
+        }
+        
+        #login-panel input:focus {
+            outline: none;
+            border-color: #00ff88;
+        }
+        
+        #login-panel button {
+            background: #00ff88;
+            color: #000;
+            border: none;
+            padding: 12px 40px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        
+        #login-panel button:hover {
+            background: #00cc6a;
+            transform: scale(1.05);
+        }
+        
+        #login-panel button:disabled {
+            background: #444;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        #login-status {
+            margin-top: 20px;
+            color: #888;
+            min-height: 24px;
+        }
+        
+        #login-status.error {
+            color: #ff4444;
+        }
+        
+        #login-status.success {
+            color: #00ff88;
+        }
+        
+        /* Game Panel */
+        #game-panel {
+            display: none;
+        }
+        
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 10px;
+            background: #1a1a1a;
+            border-radius: 4px;
+        }
+        
+        .metrics {
+            display: flex;
+            gap: 20px;
+            font-size: 14px;
+        }
+        
+        .metric {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .metric-label {
+            color: #888;
+        }
+        
+        .metric-value {
+            color: #00ff88;
+            font-weight: bold;
+        }
+        
+        .metric-value.warning {
+            color: #ffaa00;
+        }
+        
+        .metric-value.danger {
+            color: #ff4444;
+        }
+        
+        #disconnect-btn {
+            background: #ff4444;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        
+        .game-container {
+            display: flex;
+            gap: 20px;
+            /* Prevent flexbox from stretching the canvas wrapper to the sidebar height */
+            align-items: flex-start;
+        }
+        
+        .canvas-wrapper {
+            position: relative;
+            background: #000;
+            border: 2px solid #333;
+            border-radius: 4px;
+            flex: 1 1 auto;
+            min-width: 640px;
+            max-width: 980px;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+        }
+        
+        #game-canvas {
+            display: block;
+            cursor: crosshair;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .canvas-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.7);
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        
+        #pause-indicator {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            color: #ffaa00;
+            padding: 20px 40px;
+            border-radius: 8px;
+            font-size: 24px;
+            font-weight: bold;
+            border: 2px solid #ffaa00;
+        }
+        
+        .sidebar {
+            width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .panel {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 4px;
+            padding: 15px;
+        }
+        
+        .panel h3 {
+            color: #00ff88;
+            font-size: 14px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 8px;
+        }
+        
+        /* Prompt Panel */
+        #prompt-input {
+            width: 100%;
+            background: #0a0a0a;
+            border: 1px solid #444;
+            color: #fff;
+            padding: 10px;
+            font-size: 12px;
+            border-radius: 4px;
+            resize: vertical;
+            min-height: 80px;
+            font-family: inherit;
+        }
+        
+        #prompt-input:focus {
+            outline: none;
+            border-color: #00ff88;
+        }
+        
+        #apply-prompt-btn {
+            width: 100%;
+            background: #00ff88;
+            color: #000;
+            border: none;
+            padding: 10px;
+            margin-top: 10px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        
+        /* Image Upload Panel */
+        .upload-zone {
+            border: 2px dashed #444;
+            border-radius: 4px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .upload-zone:hover {
+            border-color: #00ff88;
+            background: #0a0a0a;
+        }
+        
+        .upload-zone.dragover {
+            border-color: #00ff88;
+            background: #1a2a1a;
+        }
+        
+        #file-input {
+            display: none;
+        }
+        
+        #preview-img {
+            max-width: 100%;
+            margin-top: 10px;
+            border-radius: 4px;
+            display: none;
+        }
+        
+        #upload-seed-btn {
+            width: 100%;
+            background: #0088ff;
+            color: #fff;
+            border: none;
+            padding: 10px;
+            margin-top: 10px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-weight: bold;
+            display: none;
+        }
+        
+        /* Controls Panel */
+        .controls-info {
+            font-size: 12px;
+            color: #888;
+            line-height: 1.8;
+        }
+        
+        .controls-info kbd {
+            background: #333;
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: #fff;
+        }
+        
+        /* Keys Display */
+        #active-keys {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            min-height: 30px;
+        }
+        
+        .key-badge {
+            background: #00ff88;
+            color: #000;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        /* Connection Status */
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ff4444;
+        }
+        
+        .status-dot.connected {
+            background: #00ff88;
+            box-shadow: 0 0 10px #00ff88;
+        }
+        
+        /* All Slots Full Message */
+        #slots-full-message {
+            display: none;
+            background: #331a1a;
+            border: 1px solid #ff4444;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            margin-top: 20px;
+        }
+        
+        #manual-retry-btn {
+            background: #ff4444;
+            color: #fff;
+            border: none;
+            padding: 12px 30px;
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+        
+        #manual-retry-btn:hover {
+            background: #cc3333;
+        }
+        
+        .wave-lab-panel {
+            border-radius: 12px;
+        }
+        
+        .panelTitle {
+            color: #00ff88;
+            font-weight: 700;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #333;
+        }
+        
+        .row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin: 8px 0;
+            color: #cfcfcf;
+            font-size: 12px;
+        }
+        
+        .row input[type="range"] {
+            flex: 1;
+        }
+        
+        .row select {
+            flex: 1;
+            background: #111;
+            color: #cfcfcf;
+            border: 1px solid #1f1f1f;
+            border-radius: 8px;
+            padding: 6px;
+        }
+        
+        .btnRow {
+            margin-top: 10px;
+        }
+        
+        .btnPrimary {
+            width: 100%;
+            background: #00ff88;
+            color: #000;
+            border: none;
+            border-radius: 10px;
+            padding: 10px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        
+        .btnSecondary {
+            width: 100%;
+            background: #1a1a1a;
+            color: #cfcfcf;
+            border: 1px solid #2a2a2a;
+            border-radius: 10px;
+            padding: 10px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        
+        .smallHelp {
+            margin-top: 8px;
+            color: #9a9a9a;
+            font-size: 11px;
+            line-height: 1.3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>over.world</h1>
+        
+        <!-- Login Panel -->
+        <div id="login-panel">
+            <h2>Enter Passphrase</h2>
+            <input type="text" id="passphrase-input" placeholder="PASSPHRASE" autocomplete="off" />
+            <button id="connect-btn" onclick="attemptConnect()">CONNECT</button>
+            <div id="login-status"></div>
+            
+            <div id="slots-full-message">
+                <p>⚠️ All GPU slots are currently in use</p>
+                <p style="color: #888; margin: 15px 0;">Please wait at least 2 minutes before retrying</p>
+                <button id="manual-retry-btn" onclick="manualRetry()">RETRY CONNECTION</button>
+            </div>
+        </div>
+        
+        <!-- Game Panel -->
+        <div id="game-panel">
+            <div class="game-header">
+                <div class="connection-status">
+                    <div class="status-dot" id="status-dot"></div>
+                    <span id="connection-text">Disconnected</span>
+                </div>
+                <div class="metrics">
+                    <div class="metric">
+                        <span class="metric-label">FPS:</span>
+                        <span class="metric-value" id="fps-value">0</span>
+                    </div>
+                    <div class="metric">
+                        <span class="metric-label">Session:</span>
+                        <span class="metric-value" id="session-time">15:00</span>
+                    </div>
+                    <div class="metric">
+                        <span class="metric-label">Idle:</span>
+                        <span class="metric-value" id="idle-time">5:00</span>
+                    </div>
+                    <div class="metric">
+                        <span class="metric-label">GPU:</span>
+                        <span class="metric-value" id="gpu-id">-</span>
+                    </div>
+                </div>
+                <button id="disconnect-btn" onclick="disconnect()">DISCONNECT</button>
+            </div>
+            
+            <div class="game-container">
+                <div class="canvas-wrapper">
+                    <canvas id="game-canvas" width="640" height="360"></canvas>
+                    <div class="canvas-overlay">
+                        <span id="frame-id">Frame: 0</span>
+                    </div>
+                    <div id="pause-indicator">⏸ PAUSED</div>
+                </div>
+                
+                <div class="sidebar">
+                    <!-- Active Keys -->
+                    <div class="panel">
+                        <h3>Active Keys</h3>
+                        <div id="active-keys"></div>
+                    </div>
+                    
+                    <!-- Prompt Panel -->
+                    <div class="panel">
+                        <h3>Prompt</h3>
+                        <textarea id="prompt-input" placeholder="Enter scene description...">First-person shooter gameplay footage from a true POV perspective</textarea>
+                        <button id="apply-prompt-btn" onclick="applyPrompt()">APPLY PROMPT</button>
+                    </div>
+                    
+                    <!-- Image Upload Panel -->
+                    <div class="panel">
+                        <h3>Upload Seed Image</h3>
+                        <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()">
+                            <p>📁 Click or drag image here</p>
+                            <p style="font-size: 11px; color: #666; margin-top: 5px;">Supported: PNG, JPG</p>
+                        </div>
+                        <input type="file" id="file-input" accept="image/png,image/jpeg,image/jpg" onchange="handleFileSelect(event)" />
+                        <img id="preview-img" />
+                        <button id="upload-seed-btn" onclick="uploadSeed()">UPLOAD & RESET</button>
+                    </div>
+
+                    <div class="panel wave-lab-panel" id="waveLab">
+                        <div class="panelTitle">🌊 HB Wave Lab</div>
+
+                        <div class="row">
+                            <label>Seed Image</label>
+                            <select id="seedPreset">
+                                <option value="wave">Ocean Waves (Default)</option>
+                                <option value="2b3d-1">HB Downtown Street</option>
+                                <option value="2b3d-2">Pier Waterline</option>
+                                <option value="2b3d-3">Underwater Pier</option>
+                                <option value="gerstner">Gerstner Generated</option>
+                            </select>
+                        </div>
+
+                        <img id="seedPreviewImg" style="width:100%; border-radius:10px; border:1px solid #1f1f1f; margin:8px 0; display:block;" />
+
+                        <div class="row">
+                            <label>Scene Prompt</label>
+                            <select id="scenePrompt">
+                                <option value="surf">Surfing at HB Pier</option>
+                                <option value="underwater">Underwater View</option>
+                                <option value="beach">Beach Walk</option>
+                                <option value="street">HB Downtown</option>
+                                <option value="custom">Custom (edit below)</option>
+                            </select>
+                        </div>
+
+                        <div class="row" style="flex-direction:column; align-items:stretch;">
+                            <textarea id="customPrompt" style="width:100%; min-height:60px; background:#111; color:#cfcfcf; border:1px solid #333; border-radius:8px; padding:8px; font-size:11px; resize:vertical;">Surfing at Huntington Beach Pier, California, photorealistic ocean waves, sunny day, clear blue water, first person view from water level</textarea>
+                        </div>
+
+                        <div class="btnRow">
+                            <button id="btnLaunchScene" class="btnPrimary" style="font-size:14px;">🚀 LAUNCH SCENE</button>
+                        </div>
+
+                        <div class="smallHelp" style="margin-top:12px;">
+                            Launch applies seed + prompt together. Press <kbd style="background:#333;padding:2px 5px;border-radius:3px;">U</kbd> to reset to seed anytime.
+                        </div>
+
+                        <details style="margin-top:12px;">
+                            <summary style="color:#00ff88; cursor:pointer; font-size:12px;">⚙️ Gerstner Wave Generator</summary>
+                            <div style="margin-top:10px;">
+                                <canvas id="wavePreview" width="320" height="180" style="width:100%; border-radius:10px; border:1px solid #1f1f1f;"></canvas>
+
+                                <div class="row">
+                                    <label>Wave Preset</label>
+                                    <select id="wavePreset">
+                                        <option value="clean">Clean Swell</option>
+                                        <option value="choppy">Choppy Wind</option>
+                                        <option value="big">Big Set</option>
+                                        <option value="sunset">Sunset Glass</option>
+                                    </select>
+                                </div>
+
+                                <div class="row">
+                                    <label>Components</label>
+                                    <input id="waveCount" type="range" min="2" max="12" step="1" value="6" />
+                                    <span id="waveCountVal">6</span>
+                                </div>
+
+                                <div class="row">
+                                    <label>Amplitude</label>
+                                    <input id="waveAmp" type="range" min="0.1" max="3.0" step="0.05" value="1.2" />
+                                    <span id="waveAmpVal">1.2</span>
+                                </div>
+
+                                <div class="row">
+                                    <label>Wavelength</label>
+                                    <input id="waveLambda" type="range" min="3" max="60" step="1" value="18" />
+                                    <span id="waveLambdaVal">18</span>
+                                </div>
+
+                                <div class="row">
+                                    <label>Steepness</label>
+                                    <input id="waveSteep" type="range" min="0.05" max="1.0" step="0.01" value="0.55" />
+                                    <span id="waveSteepVal">0.55</span>
+                                </div>
+
+                                <div class="row">
+                                    <label>Swell Dir</label>
+                                    <input id="waveDir" type="range" min="0" max="360" step="1" value="250" />
+                                    <span id="waveDirVal">250°</span>
+                                </div>
+
+                                <div class="row">
+                                    <label>Wind Chop</label>
+                                    <input id="waveChop" type="range" min="0" max="1.0" step="0.01" value="0.25" />
+                                    <span id="waveChopVal">0.25</span>
+                                </div>
+
+                                <div class="row">
+                                    <label>Foam</label>
+                                    <input id="waveFoam" type="range" min="0" max="1.0" step="0.01" value="0.45" />
+                                    <span id="waveFoamVal">0.45</span>
+                                </div>
+
+                                <div class="row">
+                                    <label><input id="togglePier" type="checkbox" checked /> Include pier silhouette</label>
+                                </div>
+
+                                <div class="btnRow">
+                                    <button id="btnExportSeed" class="btnSecondary">EXPORT GERSTNER PNG</button>
+                                </div>
+                            </div>
+                        </details>
+
+                        <details style="margin-top:12px;">
+                            <summary style="color:#ffaa00; cursor:pointer; font-size:12px;">💡 Tips for Better Output</summary>
+                            <div class="smallHelp" style="margin-top:8px; line-height:1.5;">
+                                <strong>Seed Image:</strong> Use clean, well-composed reference images. The 2B3D renders work well.<br><br>
+                                <strong>Prompts:</strong> Keep them simple and visual. Avoid technical jargon. Focus on: location, lighting, camera angle, mood.<br><br>
+                                <strong>Movement:</strong> Move slowly. Fast movement causes artifacts. Use mouse to look, not run.<br><br>
+                                <strong>Reset often:</strong> Press <kbd style="background:#333;padding:2px 5px;border-radius:3px;">U</kbd> if the scene drifts. This resets to your seed.
+                            </div>
+                        </details>
+                    </div>
+                    
+                    <!-- Controls Info -->
+                    <div class="panel">
+                        <h3>Controls</h3>
+                        <div class="controls-info">
+                            <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> - Move<br>
+                            <kbd>Mouse</kbd> - Look around<br>
+                            <kbd>Left Click</kbd> - Fire/Action<br>
+                            <kbd>Right Click</kbd> - Aim/Alt<br>
+                            <kbd>Shift</kbd> - Sprint<br>
+                            <kbd>Space</kbd> - Jump<br>
+                            <kbd>P</kbd> / <kbd>Esc</kbd> - Pause/Resume<br>
+                            <kbd>U</kbd> - Reset to seed<br>
+                            <kbd>Click canvas</kbd> - Capture mouse
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =============================================================================
+        // CONFIGURATION
+        // =============================================================================
+        
+        const MACHINES = [
+            { ip: '50.35.188.29', name: 'Machine 1' },
+            { ip: '50.35.188.64', name: 'Machine 2' },
+            { ip: '50.35.188.72', name: 'Machine 3' },
+        ];
+        
+        const ROUTER_PORT = 8000;
+        
+        const DEFAULT_PASSPHRASE = 'hack777'; // Hackathon passphrase. Do not commit to a public repo.
+
+        const G = 9.81;
+
+        function degToRad(d) { return (d * Math.PI) / 180; }
+        function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+        function lerp(a, b, t) { return a + (b - a) * t; }
+        function smoothstep(a, b, x) {
+            const t = clamp01((x - a) / (b - a));
+            return t * t * (3 - 2 * t);
+        }
+
+        function getSavedPassphrase() {
+            const saved = localStorage.getItem('ow_passphrase');
+            return (saved || '').trim();
+        }
+
+        function setPassphraseInputDefault() {
+            const passEl = document.getElementById('passphrase-input');
+            if (!passEl) return;
+
+            const saved = getSavedPassphrase();
+            passEl.value = saved || passEl.value || DEFAULT_PASSPHRASE;
+        }
+
+        function persistPassphraseInput() {
+            const passEl = document.getElementById('passphrase-input');
+            if (!passEl) return;
+
+            passEl.addEventListener('input', () => {
+                localStorage.setItem('ow_passphrase', passEl.value.trim());
+            });
+        }
+
+        function buildWaveComponents(p) {
+            const n = p.count;
+            const dir0 = degToRad(p.dirDeg);
+            const baseLambda = p.lambda;
+            const baseAmp = p.amp;
+            const steep = p.steep;
+            const chop = p.chop;
+
+            const waves = [];
+            for (let i = 0; i < n; i++) {
+                const ratio = Math.pow(1.35, i);
+                const lambda = baseLambda / ratio;
+                const k = (2 * Math.PI) / lambda;
+                const omega = Math.sqrt(G * k);
+                const angle = dir0 + (i - n / 2) * 0.18 * chop;
+                const Dx = Math.cos(angle);
+                const Dz = Math.sin(angle);
+
+                const amp = baseAmp * (1.0 / Math.pow(ratio, 0.9));
+                const Q = Math.min(1.0, steep / (k * amp * n));
+
+                waves.push({
+                    Dx, Dz, k, omega, amp, Q,
+                    phase: i * 1.7,
+                });
+            }
+            return waves;
+        }
+
+        function sampleHeightNormal(x, z, t, waves) {
+            let h = 0;
+            let dhdx = 0;
+            let dhdz = 0;
+
+            for (const w of waves) {
+                const theta = w.k * (w.Dx * x + w.Dz * z) - w.omega * t + w.phase;
+                const s = Math.sin(theta);
+                const c = Math.cos(theta);
+
+                h += w.amp * s;
+
+                dhdx += w.amp * w.k * w.Dx * c;
+                dhdz += w.amp * w.k * w.Dz * c;
+            }
+
+            const nx = -dhdx;
+            const ny = 1.0;
+            const nz = -dhdz;
+            const invLen = 1.0 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+
+            return {
+                h,
+                nx: nx * invLen,
+                ny: ny * invLen,
+                nz: nz * invLen,
+                slope: Math.sqrt(dhdx * dhdx + dhdz * dhdz),
+            };
+        }
+
+        function renderWavePreview(ctx, w, h, t, p, waves) {
+            const img = ctx.getImageData(0, 0, w, h);
+            const data = img.data;
+
+            const sunDir = { x: -0.3, y: 0.9, z: 0.2 };
+            const sunLen = 1 / Math.sqrt(sunDir.x ** 2 + sunDir.y ** 2 + sunDir.z ** 2);
+            sunDir.x *= sunLen;
+            sunDir.y *= sunLen;
+            sunDir.z *= sunLen;
+
+            for (let yy = 0; yy < h; yy++) {
+                for (let xx = 0; xx < w; xx++) {
+                    const u = (xx / w) * 6.0;
+                    const v = (yy / h) * 6.0;
+
+                    const s = sampleHeightNormal(u, v, t, waves);
+
+                    const ndl = clamp01(s.nx * sunDir.x + s.ny * sunDir.y + s.nz * sunDir.z);
+
+                    const base = lerp(20, 70, ndl);
+                    const shimmer = lerp(0, 35, Math.pow(ndl, 6));
+
+                    const foamAmt = smoothstep(p.foam * 2.0, p.foam * 2.0 + 0.8, s.slope);
+
+                    const r = base + shimmer + foamAmt * 120;
+                    const g = base + shimmer + foamAmt * 140;
+                    const b = base + shimmer + foamAmt * 160;
+
+                    const idx = (yy * w + xx) * 4;
+                    data[idx + 0] = clamp01(r / 255) * 255;
+                    data[idx + 1] = clamp01(g / 255) * 255;
+                    data[idx + 2] = clamp01(b / 255) * 255;
+                    data[idx + 3] = 255;
+                }
+            }
+
+            ctx.putImageData(img, 0, 0);
+        }
+
+        function exportSeedPNG(p, waves) {
+            const W = 1024;
+            const H = 576;
+
+            const c = document.createElement('canvas');
+            c.width = W;
+            c.height = H;
+            const ctx = c.getContext('2d');
+
+            const sky = ctx.createLinearGradient(0, 0, 0, H * 0.6);
+            sky.addColorStop(0, '#6fb6ff');
+            sky.addColorStop(1, '#cfe9ff');
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, W, H);
+
+            const horizonY = Math.floor(H * 0.38);
+
+            const oceanH = H - horizonY;
+            const oceanCanvas = document.createElement('canvas');
+            oceanCanvas.width = W;
+            oceanCanvas.height = oceanH;
+            const octx = oceanCanvas.getContext('2d');
+
+            const t = 0.0;
+            renderWavePreview(octx, W, oceanH, t, p, waves);
+
+            const vign = octx.createLinearGradient(0, 0, 0, oceanH);
+            vign.addColorStop(0, 'rgba(0,0,0,0.0)');
+            vign.addColorStop(1, 'rgba(0,0,0,0.35)');
+            octx.fillStyle = vign;
+            octx.fillRect(0, 0, W, oceanH);
+
+            ctx.drawImage(oceanCanvas, 0, horizonY);
+
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.fillRect(0, horizonY - 6, W, 12);
+
+            if (document.querySelector('#togglePier')?.checked) {
+                ctx.fillStyle = 'rgba(20,20,20,0.75)';
+                const pierY = horizonY + 10;
+                ctx.fillRect(W * 0.15, pierY, W * 0.7, 6);
+                for (let i = 0; i < 16; i++) {
+                    const x = W * 0.15 + i * (W * 0.7 / 15);
+                    ctx.fillRect(x, pierY, 4, 60);
+                }
+                ctx.fillRect(W * 0.48, pierY - 18, W * 0.04, 18);
+            }
+
+            const a = document.createElement('a');
+            a.href = c.toDataURL('image/png');
+            a.download = 'hb_pier_gerstner_seed.png';
+            a.click();
+        }
+
+        function buildHuntingtonPrompt(p) {
+            const dir = p.dirDeg;
+            const surfers = document.querySelector('#toggleSurfers')?.checked;
+
+            const waveMath = [
+                'Gerstner wave ocean surface',
+                `multi-component swell (${p.count} components)`,
+                `dominant wavelength ${Math.round(p.lambda)}m`,
+                `amplitude ${p.amp.toFixed(2)}m`,
+                `steepness ${p.steep.toFixed(2)}`,
+                `swell direction ${dir} degrees`,
+                'deep water dispersion',
+                'whitewater foam on breaking crests',
+                'sunlight specular highlights on moving water',
+            ].join(', ');
+
+            const scene = [
+                'Huntington Beach Pier, California',
+                'photorealistic',
+                'first-person camera at waterline',
+                'looking toward the pier and shoreline',
+                'rolling surf sets and breaking waves',
+                'wet lens sparkle, sea spray',
+                'stable horizon',
+            ].join(', ');
+
+            const surferClause = surfers
+                ? ', surfers riding waves near the pier, surfboards, wetsuits, dynamic motion'
+                : '';
+
+            return `${scene}, ${waveMath}${surferClause}`;
+        }
+
+        function readWaveParams() {
+            const get = (id) => document.querySelector(id);
+            return {
+                count: parseInt(get('#waveCount').value, 10),
+                amp: parseFloat(get('#waveAmp').value),
+                lambda: parseFloat(get('#waveLambda').value),
+                steep: parseFloat(get('#waveSteep').value),
+                dirDeg: parseFloat(get('#waveDir').value),
+                chop: parseFloat(get('#waveChop').value),
+                foam: parseFloat(get('#waveFoam').value),
+            };
+        }
+
+        function updateWaveValueLabels() {
+            const p = readWaveParams();
+            document.querySelector('#waveCountVal').textContent = String(p.count);
+            document.querySelector('#waveAmpVal').textContent = p.amp.toFixed(2);
+            document.querySelector('#waveLambdaVal').textContent = String(Math.round(p.lambda));
+            document.querySelector('#waveSteepVal').textContent = p.steep.toFixed(2);
+            document.querySelector('#waveDirVal').textContent = String(Math.round(p.dirDeg));
+            document.querySelector('#waveChopVal').textContent = p.chop.toFixed(2);
+            document.querySelector('#waveFoamVal').textContent = p.foam.toFixed(2);
+        }
+
+        function applyPreset(name) {
+            const set = (id, v) => {
+                const el = document.querySelector(id);
+                if (el) el.value = v;
+            };
+
+            if (name === 'clean') {
+                set('#waveCount', 6);
+                set('#waveAmp', 1.2);
+                set('#waveLambda', 18);
+                set('#waveSteep', 0.55);
+                set('#waveDir', 250);
+                set('#waveChop', 0.20);
+                set('#waveFoam', 0.45);
+            }
+            if (name === 'choppy') {
+                set('#waveCount', 10);
+                set('#waveAmp', 0.9);
+                set('#waveLambda', 10);
+                set('#waveSteep', 0.65);
+                set('#waveDir', 260);
+                set('#waveChop', 0.85);
+                set('#waveFoam', 0.55);
+            }
+            if (name === 'big') {
+                set('#waveCount', 7);
+                set('#waveAmp', 2.2);
+                set('#waveLambda', 28);
+                set('#waveSteep', 0.70);
+                set('#waveDir', 245);
+                set('#waveChop', 0.30);
+                set('#waveFoam', 0.60);
+            }
+            if (name === 'sunset') {
+                set('#waveCount', 5);
+                set('#waveAmp', 1.0);
+                set('#waveLambda', 20);
+                set('#waveSteep', 0.50);
+                set('#waveDir', 255);
+                set('#waveChop', 0.10);
+                set('#waveFoam', 0.35);
+            }
+
+            updateWaveValueLabels();
+        }
+
+        function bindWaveUI() {
+            const ids = ['#waveCount', '#waveAmp', '#waveLambda', '#waveSteep', '#waveDir', '#waveChop', '#waveFoam'];
+            for (const id of ids) {
+                const el = document.querySelector(id);
+                if (!el) continue;
+                el.addEventListener('input', () => {
+                    updateWaveValueLabels();
+                });
+            }
+
+            const preset = document.querySelector('#wavePreset');
+            if (preset) {
+                preset.addEventListener('change', () => applyPreset(preset.value));
+            }
+
+            const btnSeed = document.querySelector('#btnExportSeed');
+            if (btnSeed) {
+                btnSeed.addEventListener('click', () => {
+                    const p = readWaveParams();
+                    const waves = buildWaveComponents(p);
+                    exportSeedPNG(p, waves);
+                });
+            }
+        }
+
+        function startWavePreviewLoop() {
+            const canvas = document.querySelector('#wavePreview');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            let t0 = performance.now();
+            let lastDraw = 0;
+            function frame(now) {
+                const dt = now - lastDraw;
+                if (dt >= 33) {
+                    lastDraw = now;
+                    const t = (now - t0) / 1000.0;
+
+                    const p = readWaveParams();
+                    const waves = buildWaveComponents(p);
+                    renderWavePreview(ctx, canvas.width, canvas.height, t, p, waves);
+                }
+
+                requestAnimationFrame(frame);
+            }
+            requestAnimationFrame(frame);
+        }
+
+        // =============================================================================
+        // SEED IMAGE PRESETS
+        // =============================================================================
+
+        const SEED_IMAGES = {
+            'wave': 'Overworld-HB-Wave-Seed.png',
+            '2b3d-1': 'Overworld-HB-2B3D-1.png',
+            '2b3d-2': 'Overworld-HB-2B3D-2.png',
+            '2b3d-3': 'Overworld-HB-2B3D-3.png',
+            'gerstner': null
+        };
+
+        const SCENE_PROMPTS = {
+            'surf': 'Surfing at Huntington Beach Pier, California, photorealistic ocean waves, sunny day, clear blue water, first person view from water level',
+            'underwater': 'Underwater view near Huntington Beach Pier, California, clear turquoise water, sunlight rays through water, pier pilings visible, serene and calm',
+            'beach': 'Walking on Huntington Beach, California, golden sand, ocean waves, palm trees, sunny day, first person perspective',
+            'street': 'Walking down Main Street Huntington Beach, California, palm trees, surf shops, sunny day, photorealistic, first person view',
+            'custom': ''
+        };
+
+        let currentSeedBase64 = null;
+
+        async function loadSeedImage(preset) {
+            const previewImg = document.getElementById('seedPreviewImg');
+            
+            if (preset === 'gerstner') {
+                const p = readWaveParams();
+                const waves = buildWaveComponents(p);
+                const dataUrl = generateGerstnerDataUrl(p, waves);
+                previewImg.src = dataUrl;
+                currentSeedBase64 = dataUrl.split(',')[1];
+                return;
+            }
+
+            const filename = SEED_IMAGES[preset];
+            if (!filename) return;
+
+            try {
+                const response = await fetch(filename);
+                const blob = await response.blob();
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    previewImg.src = e.target.result;
+                    currentSeedBase64 = e.target.result.split(',')[1];
+                };
+                reader.readAsDataURL(blob);
+            } catch (err) {
+                console.error('Failed to load seed image:', err);
+                previewImg.src = '';
+                currentSeedBase64 = null;
+            }
+        }
+
+        function generateGerstnerDataUrl(p, waves) {
+            const W = 1024;
+            const H = 576;
+
+            const c = document.createElement('canvas');
+            c.width = W;
+            c.height = H;
+            const ctx = c.getContext('2d');
+
+            const sky = ctx.createLinearGradient(0, 0, 0, H * 0.6);
+            sky.addColorStop(0, '#6fb6ff');
+            sky.addColorStop(1, '#cfe9ff');
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, W, H);
+
+            const horizonY = Math.floor(H * 0.38);
+            const oceanH = H - horizonY;
+            const oceanCanvas = document.createElement('canvas');
+            oceanCanvas.width = W;
+            oceanCanvas.height = oceanH;
+            const octx = oceanCanvas.getContext('2d');
+
+            renderWavePreview(octx, W, oceanH, 0, p, waves);
+
+            const vign = octx.createLinearGradient(0, 0, 0, oceanH);
+            vign.addColorStop(0, 'rgba(0,0,0,0.0)');
+            vign.addColorStop(1, 'rgba(0,0,0,0.35)');
+            octx.fillStyle = vign;
+            octx.fillRect(0, 0, W, oceanH);
+
+            ctx.drawImage(oceanCanvas, 0, horizonY);
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.fillRect(0, horizonY - 6, W, 12);
+
+            if (document.querySelector('#togglePier')?.checked) {
+                ctx.fillStyle = 'rgba(20,20,20,0.75)';
+                const pierY = horizonY + 10;
+                ctx.fillRect(W * 0.15, pierY, W * 0.7, 6);
+                for (let i = 0; i < 16; i++) {
+                    const x = W * 0.15 + i * (W * 0.7 / 15);
+                    ctx.fillRect(x, pierY, 4, 60);
+                }
+                ctx.fillRect(W * 0.48, pierY - 18, W * 0.04, 18);
+            }
+
+            return c.toDataURL('image/png');
+        }
+
+        function updateScenePrompt(preset) {
+            const customPrompt = document.getElementById('customPrompt');
+            if (preset !== 'custom' && SCENE_PROMPTS[preset]) {
+                customPrompt.value = SCENE_PROMPTS[preset];
+            }
+        }
+
+        async function launchScene() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert('Please connect first before launching a scene.');
+                return;
+            }
+
+            const seedPreset = document.getElementById('seedPreset').value;
+            await loadSeedImage(seedPreset);
+
+            if (currentSeedBase64) {
+                ws.send(JSON.stringify({
+                    type: 'seed_image',
+                    data: currentSeedBase64,
+                }));
+                ws.send(JSON.stringify({ type: 'reset' }));
+            }
+
+            const prompt = document.getElementById('customPrompt').value.trim();
+            if (prompt) {
+                const promptEl = document.getElementById('prompt-input');
+                if (promptEl) promptEl.value = prompt;
+                sendPrompt(prompt);
+            }
+
+            updateActivity();
+        }
+
+        function bindHBWaveLabUI() {
+            const seedPreset = document.getElementById('seedPreset');
+            if (seedPreset) {
+                seedPreset.addEventListener('change', () => {
+                    loadSeedImage(seedPreset.value);
+                });
+                loadSeedImage(seedPreset.value);
+            }
+
+            const scenePrompt = document.getElementById('scenePrompt');
+            if (scenePrompt) {
+                scenePrompt.addEventListener('change', () => {
+                    updateScenePrompt(scenePrompt.value);
+                });
+            }
+
+            const btnLaunch = document.getElementById('btnLaunchScene');
+            if (btnLaunch) {
+                btnLaunch.addEventListener('click', launchScene);
+            }
+        }
+        
+        // =============================================================================
+        // STATE
+        // =============================================================================
+        
+        let ws = null;
+        let sessionId = null;
+        let currentMachine = null;
+        let currentPort = null;
+        let passphrase = '';
+        
+        let frameCount = 0;
+        let lastFpsUpdate = Date.now();
+        let fps = 0;
+        
+        let sessionStartTime = null;
+        let sessionDuration = 900; // 15 minutes
+        let lastActivityTime = null;
+        let idleTimeout = 300;
+        
+        let activeKeys = new Set();
+        let pendingImage = null;
+        
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // =============================================================================
+        // CONNECTION LOGIC
+        // =============================================================================
+        
+        async function attemptConnect() {
+            passphrase = document.getElementById('passphrase-input').value.trim();
+            if (!passphrase) {
+                setLoginStatus('Please enter a passphrase', 'error');
+                return;
+            }
+            
+            document.getElementById('connect-btn').disabled = true;
+            setLoginStatus('Connecting...', '');
+            
+            // Try each machine in order
+            for (const machine of MACHINES) {
+                setLoginStatus(`Trying ${machine.name}...`, '');
+                
+                try {
+                    const result = await tryClaimGPU(machine);
+                    if (result.success) {
+                        setLoginStatus(`Connected!`, 'success');
+                        currentMachine = machine;
+                        currentPort = result.port;
+                        sessionId = result.session_id;
+                        sessionDuration = result.expires_in || 900;
+                        
+                        // Connect WebSocket
+                        connectWebSocket(machine.ip, result.port);
+                        return;
+                    } else if (result.error === 'invalid_key') {
+                        setLoginStatus('Invalid passphrase', 'error');
+                        document.getElementById('connect-btn').disabled = false;
+                        return;
+                    }
+                    // no_gpu_available - try next machine
+                } catch (e) {
+                    console.log(`${machine.name} unreachable:`, e);
+                }
+            }
+            
+            // All machines full or unreachable
+            showSlotsFull();
+        }
+        
+        async function tryClaimGPU(machine) {
+            const url = `http://${machine.ip}:${ROUTER_PORT}/claim?key=${encodeURIComponent(passphrase)}`;
+            const response = await fetch(url, { 
+                method: 'GET',
+                mode: 'cors',
+            });
+            return await response.json();
+        }
+        
+        function connectWebSocket(ip, port) {
+            const wsUrl = `ws://${ip}:${port}/ws?session_id=${sessionId}`;
+            console.log('Connecting to:', wsUrl);
+            
+            ws = new WebSocket(wsUrl);
+            
+            ws.onopen = () => {
+                console.log('WebSocket connected');
+                showGamePanel();
+                sessionStartTime = Date.now();
+                lastActivityTime = Date.now();
+                startTimers();
+                
+                // Send initial prompt
+                sendPrompt(document.getElementById('prompt-input').value);
+            };
+            
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    handleMessage(data);
+                } catch (e) {
+                    console.error('Failed to parse message:', e);
+                }
+            };
+            
+            ws.onclose = () => {
+                console.log('WebSocket closed');
+                setConnectionStatus(false);
+                
+                // Release GPU on router if we had a session
+                if (sessionId && currentMachine) {
+                    fetch(`http://${currentMachine.ip}:${ROUTER_PORT}/release`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ session_id: sessionId }),
+                    }).catch(console.error);
+                    
+                    // Clear session state
+                    const wasConnected = sessionId !== null;
+                    sessionId = null;
+                    
+                    if (wasConnected) {
+                        alert('Connection lost. Please reconnect.');
+                        showLoginPanel();
+                    }
+                }
+            };
+            
+            ws.onerror = (e) => {
+                console.error('WebSocket error:', e);
+            };
+        }
+        
+        function disconnect() {
+            // Store session info before clearing
+            const sid = sessionId;
+            const machine = currentMachine;
+            
+            // Clear session state first to prevent onclose from double-releasing
+            sessionId = null;
+            currentMachine = null;
+            currentPort = null;
+            
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+            
+            // Release GPU on router
+            if (sid && machine) {
+                fetch(`http://${machine.ip}:${ROUTER_PORT}/release`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ session_id: sid }),
+                }).catch(console.error);
+            }
+            
+            showLoginPanel();
+        }
+        
+        // =============================================================================
+        // MESSAGE HANDLING
+        // =============================================================================
+        
+        function handleMessage(data) {
+            switch (data.type) {
+                case 'frame':
+                    displayFrame(data);
+                    break;
+                case 'status':
+                    console.log('Status:', data.message);
+                    break;
+                case 'timeout_warning':
+                    alert(`Warning: Session expires in ${data.remaining} seconds!`);
+                    break;
+                case 'session_expired':
+                    alert('Session expired. Please reconnect.');
+                    showLoginPanel();
+                    break;
+                case 'error':
+                    console.error('Server error:', data.message);
+                    break;
+            }
+        }
+        
+        function displayFrame(data) {
+            const img = new Image();
+            img.onload = () => {
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            };
+            img.src = 'data:image/jpeg;base64,' + data.data;
+            
+            // Update frame counter
+            document.getElementById('frame-id').textContent = `Frame: ${data.frame_id || 0}`;
+            
+            // Update FPS
+            frameCount++;
+            const now = Date.now();
+            if (now - lastFpsUpdate >= 1000) {
+                fps = frameCount;
+                frameCount = 0;
+                lastFpsUpdate = now;
+                document.getElementById('fps-value').textContent = fps;
+            }
+        }
+        
+        // =============================================================================
+        // INPUT HANDLING
+        // =============================================================================
+        
+        let isPaused = false;
+        
+        document.addEventListener('keydown', (e) => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            if (document.activeElement.tagName === 'TEXTAREA' || 
+                document.activeElement.tagName === 'INPUT') return;
+            
+            const key = e.key.toUpperCase();
+            
+            // Special keys that send specific message types
+            if (key === 'U') {
+                // Send reset command
+                ws.send(JSON.stringify({ type: 'reset' }));
+                updateActivity();
+                e.preventDefault();
+                return;
+            }
+            
+            if (key === 'P' || key === 'ESCAPE') {
+                // Toggle pause/resume (P or Esc)
+                isPaused = !isPaused;
+                ws.send(JSON.stringify({ type: isPaused ? 'pause' : 'resume' }));
+                updatePauseDisplay();
+                updateActivity();
+                // Prevent default for P; allow Esc to keep browser/pointer-lock behavior
+                if (key === 'P') e.preventDefault();
+                return;
+            }
+            
+            if (!activeKeys.has(key)) {
+                activeKeys.add(key);
+                updateActiveKeysDisplay();
+            }
+            
+            sendControl();
+            updateActivity();
+            e.preventDefault();
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            
+            const key = e.key.toUpperCase();
+            activeKeys.delete(key);
+            updateActiveKeysDisplay();
+            
+            sendControl();
+        });
+        
+        let lastMouseX = 0, lastMouseY = 0;
+        let isPointerLocked = false;
+        
+        canvas.addEventListener('click', () => {
+            canvas.requestPointerLock();
+        });
+        
+        document.addEventListener('pointerlockchange', () => {
+            isPointerLocked = document.pointerLockElement === canvas;
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            if (!isPointerLocked) return;
+            
+            const dx = e.movementX;
+            const dy = e.movementY;
+            
+            sendControl(dx, dy);
+            updateActivity();
+        });
+        
+        // Mouse button mapping
+        const MOUSE_BUTTON_NAMES = {
+            0: 'MOUSE_LEFT',
+            1: 'MOUSE_MIDDLE',
+            2: 'MOUSE_RIGHT',
+        };
+        
+        canvas.addEventListener('mousedown', (e) => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            if (!isPointerLocked) return;
+            
+            const btnName = MOUSE_BUTTON_NAMES[e.button];
+            if (btnName && !activeKeys.has(btnName)) {
+                activeKeys.add(btnName);
+                updateActiveKeysDisplay();
+                sendControl();
+                updateActivity();
+            }
+            e.preventDefault();
+        });
+        
+        canvas.addEventListener('mouseup', (e) => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            
+            const btnName = MOUSE_BUTTON_NAMES[e.button];
+            if (btnName) {
+                activeKeys.delete(btnName);
+                updateActiveKeysDisplay();
+                sendControl();
+            }
+        });
+        
+        // Prevent context menu on right-click
+        canvas.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+        });
+        
+        function sendControl(mouseDx = 0, mouseDy = 0) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            
+            const buttons = Array.from(activeKeys);
+            
+            ws.send(JSON.stringify({
+                type: 'control',
+                buttons: buttons,
+                mouse_dx: mouseDx,
+                mouse_dy: mouseDy,
+            }));
+        }
+        
+        function updateActiveKeysDisplay() {
+            const container = document.getElementById('active-keys');
+            container.innerHTML = '';
+            activeKeys.forEach(key => {
+                const badge = document.createElement('span');
+                badge.className = 'key-badge';
+                badge.textContent = key;
+                container.appendChild(badge);
+            });
+        }
+        
+        function updatePauseDisplay() {
+            const indicator = document.getElementById('pause-indicator');
+            if (isPaused) {
+                indicator.style.display = 'block';
+            } else {
+                indicator.style.display = 'none';
+            }
+        }
+        
+        // =============================================================================
+        // PROMPT & IMAGE UPLOAD
+        // =============================================================================
+        
+        function applyPrompt() {
+            const prompt = document.getElementById('prompt-input').value.trim();
+            if (prompt) {
+                sendPrompt(prompt);
+            }
+        }
+        
+        function sendPrompt(prompt) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            
+            ws.send(JSON.stringify({
+                type: 'prompt',
+                prompt: prompt,
+            }));
+            
+            updateActivity();
+        }
+        
+        // File upload handling
+        const uploadZone = document.getElementById('upload-zone');
+        
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('dragover');
+        });
+        
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('dragover');
+        });
+        
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            
+            const file = e.dataTransfer.files[0];
+            if (file) {
+                processImageFile(file);
+            }
+        });
+        
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                processImageFile(file);
+            }
+        }
+        
+        const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg'];
+        
+        function processImageFile(file) {
+            // Validate file type
+            if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+                showUploadError('Supported file types: PNG, JPG.');
+                return;
+            }
+            
+            // Validate file size (max 10MB)
+            if (file.size > 10 * 1024 * 1024) {
+                showUploadError('Image too large. Maximum size is 10MB.');
+                return;
+            }
+            
+            clearUploadError();
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const preview = document.getElementById('preview-img');
+                preview.src = e.target.result;
+                preview.style.display = 'block';
+                document.getElementById('upload-seed-btn').style.display = 'block';
+                
+                // Store base64 data (remove data URL prefix)
+                pendingImage = e.target.result.split(',')[1];
+            };
+            reader.readAsDataURL(file);
+        }
+        
+        function showUploadError(message) {
+            let errorEl = document.getElementById('upload-error');
+            if (!errorEl) {
+                errorEl = document.createElement('div');
+                errorEl.id = 'upload-error';
+                errorEl.style.cssText = 'color: #ff4444; font-size: 12px; margin-top: 10px; padding: 8px; background: #331a1a; border-radius: 4px;';
+                document.getElementById('upload-zone').parentNode.appendChild(errorEl);
+            }
+            errorEl.textContent = '⚠️ ' + message;
+            errorEl.style.display = 'block';
+            
+            // Clear preview if shown
+            document.getElementById('preview-img').style.display = 'none';
+            document.getElementById('upload-seed-btn').style.display = 'none';
+            pendingImage = null;
+        }
+        
+        function clearUploadError() {
+            const errorEl = document.getElementById('upload-error');
+            if (errorEl) {
+                errorEl.style.display = 'none';
+            }
+        }
+        
+        function uploadSeed() {
+            if (!ws || ws.readyState !== WebSocket.OPEN || !pendingImage) return;
+            
+            ws.send(JSON.stringify({
+                type: 'seed_image',
+                data: pendingImage,
+            }));
+            
+            // Also send reset command
+            ws.send(JSON.stringify({
+                type: 'reset',
+            }));
+            
+            // Clear preview and errors
+            document.getElementById('preview-img').style.display = 'none';
+            document.getElementById('upload-seed-btn').style.display = 'none';
+            pendingImage = null;
+            clearUploadError();
+            
+            updateActivity();
+        }
+        
+        // =============================================================================
+        // TIMERS & ACTIVITY
+        // =============================================================================
+        
+        let timerInterval = null;
+        
+        function startTimers() {
+            if (timerInterval) clearInterval(timerInterval);
+            
+            timerInterval = setInterval(() => {
+                updateTimerDisplays();
+                sendHeartbeat();
+            }, 1000);
+        }
+        
+        function updateTimerDisplays() {
+            // Session time remaining
+            const elapsed = Math.floor((Date.now() - sessionStartTime) / 1000);
+            const sessionRemaining = Math.max(0, sessionDuration - elapsed);
+            document.getElementById('session-time').textContent = formatTime(sessionRemaining);
+            
+            // Color code session time
+            const sessionEl = document.getElementById('session-time');
+            if (sessionRemaining < 60) {
+                sessionEl.className = 'metric-value danger';
+            } else if (sessionRemaining < 180) {
+                sessionEl.className = 'metric-value warning';
+            } else {
+                sessionEl.className = 'metric-value';
+            }
+            
+            // Idle time remaining
+            const idleElapsed = Math.floor((Date.now() - lastActivityTime) / 1000);
+            const idleRemaining = Math.max(0, idleTimeout - idleElapsed);
+            document.getElementById('idle-time').textContent = formatTime(idleRemaining);
+
+            // Client-side idle kick: when timer hits 0, disconnect exactly like the button
+            // (server-side idle handling can be unreliable depending on router/session behavior)
+            if (idleRemaining <= 0 && ws && ws.readyState === WebSocket.OPEN) {
+                disconnect();
+                return;
+            }
+            
+            // Color code idle time
+            const idleEl = document.getElementById('idle-time');
+            if (idleRemaining < 30) {
+                idleEl.className = 'metric-value danger';
+            } else if (idleRemaining < 60) {
+                idleEl.className = 'metric-value warning';
+            } else {
+                idleEl.className = 'metric-value';
+            }
+            
+            // Update GPU ID
+            document.getElementById('gpu-id').textContent = currentPort ? (currentPort - 8080) : '-';
+        }
+        
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = seconds % 60;
+            return `${m}:${s.toString().padStart(2, '0')}`;
+        }
+        
+        function updateActivity() {
+            lastActivityTime = Date.now();
+        }
+        
+        async function sendHeartbeat() {
+            if (!sessionId || !currentMachine) return;
+            
+            try {
+                const response = await fetch(
+                    `http://${currentMachine.ip}:${ROUTER_PORT}/heartbeat?session_id=${sessionId}`
+                );
+                const data = await response.json();
+                
+                if (!data.success) {
+                    console.error('Heartbeat failed:', data.error);
+                    if (data.error === 'session_not_found') {
+                        alert('Session expired. Please reconnect.');
+                        showLoginPanel();
+                    }
+                }
+            } catch (e) {
+                console.error('Heartbeat error:', e);
+            }
+        }
+        
+        // =============================================================================
+        // UI HELPERS
+        // =============================================================================
+        
+        function setLoginStatus(message, type) {
+            const el = document.getElementById('login-status');
+            el.textContent = message;
+            el.className = type;
+        }
+        
+        function setConnectionStatus(connected) {
+            const dot = document.getElementById('status-dot');
+            const text = document.getElementById('connection-text');
+            
+            if (connected) {
+                dot.classList.add('connected');
+                text.textContent = 'Connected';
+            } else {
+                dot.classList.remove('connected');
+                text.textContent = 'Disconnected';
+            }
+        }
+        
+        function showLoginPanel() {
+            document.getElementById('login-panel').style.display = 'block';
+            document.getElementById('game-panel').style.display = 'none';
+            document.getElementById('slots-full-message').style.display = 'none';
+            document.getElementById('connect-btn').disabled = false;
+
+            // Require passphrase re-entry after disconnect
+            passphrase = '';
+            const passEl = document.getElementById('passphrase-input');
+            passEl.value = '';
+            setPassphraseInputDefault();
+            setLoginStatus('', '');
+            passEl.focus();
+
+            
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            
+            sessionId = null;
+            currentMachine = null;
+            currentPort = null;
+            activeKeys.clear();
+            isPaused = false;
+            document.getElementById('pause-indicator').style.display = 'none';
+        }
+        
+        function showGamePanel() {
+            document.getElementById('login-panel').style.display = 'none';
+            document.getElementById('game-panel').style.display = 'block';
+            setConnectionStatus(true);
+        }
+        
+        function showSlotsFull() {
+            document.getElementById('slots-full-message').style.display = 'block';
+            document.getElementById('connect-btn').disabled = false;
+        }
+        
+        function manualRetry() {
+            document.getElementById('slots-full-message').style.display = 'none';
+            attemptConnect();
+        }
+        
+        // =============================================================================
+        // CLEANUP ON PAGE CLOSE/REFRESH
+        // =============================================================================
+        
+        // Release GPU when page is closed or refreshed
+        window.addEventListener('beforeunload', (e) => {
+            if (sessionId && currentMachine) {
+                // Use sendBeacon for reliable delivery during page unload
+                const data = JSON.stringify({ session_id: sessionId });
+                navigator.sendBeacon(
+                    `http://${currentMachine.ip}:${ROUTER_PORT}/release`,
+                    new Blob([data], { type: 'application/json' })
+                );
+            }
+            if (ws) {
+                ws.close();
+            }
+        });
+        
+        // Also handle visibility change (tab hidden for extended period)
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && ws && ws.readyState === WebSocket.OPEN) {
+                // Tab is hidden, connection still open - that's fine
+                // The idle timeout on server will handle AFK users
+            }
+        });
+        
+        // =============================================================================
+        // INIT
+        // =============================================================================
+        
+        // Enter key to connect
+        document.getElementById('passphrase-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                attemptConnect();
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            setPassphraseInputDefault();
+            persistPassphraseInput();
+            document.getElementById('passphrase-input').focus();
+
+            const preset = document.querySelector('#wavePreset');
+            if (preset) preset.value = 'clean';
+            applyPreset('clean');
+            bindWaveUI();
+            startWavePreviewLoop();
+            bindHBWaveLabUI();
+        });
+    </script>
+</body>
+</html>
